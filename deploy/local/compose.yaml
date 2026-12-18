@@ -33,7 +33,7 @@ services:
       retries: 6
 
   claude-stub:
-    image: wiremock/wiremock:3.13.0
+    image: wiremock/wiremock:3.13.2-3
     command: ["--port", "8080", "--disable-banner"]
     ports: ["127.0.0.1:8089:8080"]
     volumes:
