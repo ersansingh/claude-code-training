@@ -1,0 +1,1215 @@
+{
+  "file": "invoice-extraction-service-architecture",
+  "diagrams": [
+    {
+      "name": "context",
+      "title": "D-01 System context",
+      "direction": "LR",
+      "nodes": [
+        {
+          "id": "eng",
+          "label": "FDE engineer",
+          "type": "person",
+          "layer": 0,
+          "order": 0
+        },
+        {
+          "id": "clerk",
+          "label": "AP clerk",
+          "type": "person",
+          "layer": 0,
+          "order": 1
+        },
+        {
+          "id": "fin",
+          "label": "Finance manager",
+          "type": "person",
+          "layer": 0,
+          "order": 2
+        },
+        {
+          "id": "client",
+          "label": "Integration client (Phase 2)",
+          "type": "external",
+          "layer": 0,
+          "order": 3
+        },
+        {
+          "id": "sys",
+          "label": "Invoice Extraction Service",
+          "type": "system",
+          "layer": 1,
+          "order": 1.5,
+          "tech": "Python 3.10+, Pydantic, Anthropic SDK"
+        },
+        {
+          "id": "msgs",
+          "label": "Claude Messages API",
+          "type": "external",
+          "layer": 2,
+          "order": 0,
+          "tech": "INT-01"
+        },
+        {
+          "id": "batches",
+          "label": "Claude Message Batches API (Phase 3)",
+          "type": "external",
+          "layer": 2,
+          "order": 1,
+          "tech": "INT-02"
+        },
+        {
+          "id": "count",
+          "label": "Claude token-counting endpoint",
+          "type": "external",
+          "layer": 2,
+          "order": 2,
+          "tech": "INT-03"
+        },
+        {
+          "id": "fs",
+          "label": "File system / object store",
+          "type": "datastore",
+          "layer": 2,
+          "order": 3,
+          "tech": "INT-04: local FS (MVP), S3 (Phase 3)"
+        },
+        {
+          "id": "erp",
+          "label": "ERP / AP system (future, out of scope)",
+          "type": "external",
+          "layer": 2,
+          "order": 4,
+          "tech": "INT-06"
+        }
+      ],
+      "edges": [
+        {
+          "from": "eng",
+          "to": "sys",
+          "label": "CLI: extract-invoices, eval"
+        },
+        {
+          "from": "clerk",
+          "to": "fs",
+          "label": "Works needs_review/ files and index.csv",
+          "dashed": true
+        },
+        {
+          "from": "fin",
+          "to": "sys",
+          "label": "Config: tolerances, PO pattern, prices"
+        },
+        {
+          "from": "client",
+          "to": "sys",
+          "label": "INT-05 HTTPS POST /v1/invoices/extract (X-API-Key)"
+        },
+        {
+          "from": "sys",
+          "to": "msgs",
+          "label": "HTTPS: document/image + record_invoice tool"
+        },
+        {
+          "from": "sys",
+          "to": "batches",
+          "label": "HTTPS: bulk batches by custom_id",
+          "dashed": true
+        },
+        {
+          "from": "sys",
+          "to": "count",
+          "label": "HTTPS: pre-flight token count",
+          "dashed": true
+        },
+        {
+          "from": "sys",
+          "to": "fs",
+          "label": "Read invoices; write valid/, needs_review/, logs/"
+        },
+        {
+          "from": "fs",
+          "to": "erp",
+          "label": "JSON contract (future)",
+          "dashed": true
+        }
+      ],
+      "legend": [
+        "Blue box: the system being designed",
+        "Dashed grey: external system",
+        "Dashed arrow: optional, later phase or indirect",
+        "Invoice content leaves the boundary only to the Claude API (INT-01..03)"
+      ]
+    },
+    {
+      "name": "containers",
+      "title": "D-02 Containers",
+      "direction": "LR",
+      "groups": [
+        {
+          "id": "proc",
+          "label": "Invoice Extraction Service: one Python process (trusted)"
+        },
+        {
+          "id": "data",
+          "label": "Data zone: access-restricted storage"
+        },
+        {
+          "id": "anthropic",
+          "label": "Third party: Anthropic API (HTTPS, API key)"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "eng",
+          "label": "FDE engineer",
+          "type": "person",
+          "layer": 0,
+          "order": 0
+        },
+        {
+          "id": "client",
+          "label": "Integration client",
+          "type": "external",
+          "layer": 0,
+          "order": 2
+        },
+        {
+          "id": "clerk",
+          "label": "AP clerk",
+          "type": "person",
+          "layer": 0,
+          "order": 4
+        },
+        {
+          "id": "c01",
+          "label": "C-01 CLI",
+          "type": "app",
+          "layer": 1,
+          "order": 0,
+          "tech": "argparse entry point",
+          "group": "proc"
+        },
+        {
+          "id": "c14",
+          "label": "C-14 Evaluation harness",
+          "type": "app",
+          "layer": 1,
+          "order": 1,
+          "tech": "pytest + eval command",
+          "group": "proc"
+        },
+        {
+          "id": "c12",
+          "label": "C-12 HTTP API (Phase 2)",
+          "type": "app",
+          "layer": 1,
+          "order": 2,
+          "tech": "FastAPI + Uvicorn",
+          "group": "proc"
+        },
+        {
+          "id": "c13",
+          "label": "C-13 Batch runner (Phase 3)",
+          "type": "service",
+          "layer": 1,
+          "order": 3,
+          "tech": "Message Batches client",
+          "group": "proc"
+        },
+        {
+          "id": "c02",
+          "label": "C-02 Config loader",
+          "type": "service",
+          "layer": 2,
+          "order": 0,
+          "tech": "pydantic-settings, YAML + env",
+          "group": "proc"
+        },
+        {
+          "id": "c04",
+          "label": "C-04 Run orchestrator",
+          "type": "service",
+          "layer": 2,
+          "order": 1.5,
+          "tech": "asyncio, bounded concurrency",
+          "group": "proc"
+        },
+        {
+          "id": "c08",
+          "label": "C-08 Retry controller",
+          "type": "service",
+          "layer": 2,
+          "order": 3,
+          "tech": "one schema retry, is_error feedback",
+          "group": "proc"
+        },
+        {
+          "id": "c03",
+          "label": "C-03 Ingestion guard",
+          "type": "service",
+          "layer": 3,
+          "order": 0,
+          "tech": "magic bytes, size/pages, SHA-256",
+          "group": "proc"
+        },
+        {
+          "id": "c06",
+          "label": "C-06 Prompt and schema registry",
+          "type": "service",
+          "layer": 3,
+          "order": 1,
+          "tech": "versioned prompt + tool schema",
+          "group": "proc"
+        },
+        {
+          "id": "c05",
+          "label": "C-05 Extraction client",
+          "type": "ai",
+          "layer": 3,
+          "order": 2,
+          "tech": "Anthropic Python SDK (async)",
+          "group": "proc"
+        },
+        {
+          "id": "c07",
+          "label": "C-07 Validation engine",
+          "type": "service",
+          "layer": 3,
+          "order": 3,
+          "tech": "Pydantic v2 + rules (Decimal)",
+          "group": "proc"
+        },
+        {
+          "id": "c09",
+          "label": "C-09 Outcome router and writer",
+          "type": "service",
+          "layer": 4,
+          "order": 0.5,
+          "tech": "atomic write-then-rename",
+          "group": "proc"
+        },
+        {
+          "id": "c10",
+          "label": "C-10 Usage and cost ledger",
+          "type": "service",
+          "layer": 4,
+          "order": 2,
+          "tech": "price table, JSONL, summary",
+          "group": "proc"
+        },
+        {
+          "id": "c15",
+          "label": "C-15 Structured logger",
+          "type": "service",
+          "layer": 4,
+          "order": 3,
+          "tech": "JSON logs, redaction",
+          "group": "proc"
+        },
+        {
+          "id": "c11",
+          "label": "C-11 File / object store",
+          "type": "datastore",
+          "layer": 5,
+          "order": 0.5,
+          "tech": "local FS (MVP), S3 SSE-KMS (Phase 3)",
+          "group": "data"
+        },
+        {
+          "id": "c16",
+          "label": "C-16 Results index DB (Phase 3)",
+          "type": "datastore",
+          "layer": 5,
+          "order": 2,
+          "tech": "PostgreSQL (RDS)",
+          "group": "data"
+        },
+        {
+          "id": "msgs",
+          "label": "Messages API",
+          "type": "external",
+          "layer": 6,
+          "order": 1,
+          "tech": "INT-01",
+          "group": "anthropic"
+        },
+        {
+          "id": "batches",
+          "label": "Message Batches API",
+          "type": "external",
+          "layer": 6,
+          "order": 2,
+          "tech": "INT-02",
+          "group": "anthropic"
+        },
+        {
+          "id": "count",
+          "label": "count_tokens",
+          "type": "external",
+          "layer": 6,
+          "order": 3,
+          "tech": "INT-03",
+          "group": "anthropic"
+        }
+      ],
+      "edges": [
+        {
+          "from": "eng",
+          "to": "c01",
+          "label": "run / --batch"
+        },
+        {
+          "from": "eng",
+          "to": "c14",
+          "label": "eval"
+        },
+        {
+          "from": "client",
+          "to": "c12",
+          "label": "HTTPS multipart, X-API-Key"
+        },
+        {
+          "from": "c01",
+          "to": "c04",
+          "label": "run(folder)"
+        },
+        {
+          "from": "c12",
+          "to": "c04",
+          "label": "process(one file)"
+        },
+        {
+          "from": "c14",
+          "to": "c04",
+          "label": "run test set"
+        },
+        {
+          "from": "c13",
+          "to": "c07",
+          "label": "validate results"
+        },
+        {
+          "from": "c02",
+          "to": "c04",
+          "label": "config snapshot"
+        },
+        {
+          "from": "c04",
+          "to": "c03",
+          "label": "inspect"
+        },
+        {
+          "from": "c04",
+          "to": "c05",
+          "label": "extract"
+        },
+        {
+          "from": "c04",
+          "to": "c07",
+          "label": "validate"
+        },
+        {
+          "from": "c04",
+          "to": "c08",
+          "label": "schema failure"
+        },
+        {
+          "from": "c08",
+          "to": "c05",
+          "label": "retry turn"
+        },
+        {
+          "from": "c06",
+          "to": "c05",
+          "label": "prompt + tool"
+        },
+        {
+          "from": "c04",
+          "to": "c09",
+          "label": "outcome"
+        },
+        {
+          "from": "c05",
+          "to": "c10",
+          "label": "usage"
+        },
+        {
+          "from": "c05",
+          "to": "msgs",
+          "label": "HTTPS /v1/messages"
+        },
+        {
+          "from": "c13",
+          "to": "batches",
+          "label": "HTTPS /v1/messages/batches",
+          "dashed": true
+        },
+        {
+          "from": "c10",
+          "to": "count",
+          "label": "pre-flight",
+          "dashed": true
+        },
+        {
+          "from": "c09",
+          "to": "c11",
+          "label": "valid/, needs_review/, errors/"
+        },
+        {
+          "from": "c10",
+          "to": "c11",
+          "label": "logs/usage-*.jsonl, manifest"
+        },
+        {
+          "from": "c03",
+          "to": "c11",
+          "label": "read invoices, processed index"
+        },
+        {
+          "from": "c09",
+          "to": "c16",
+          "label": "Phase 3: results, dedupe keys",
+          "dashed": true
+        },
+        {
+          "from": "clerk",
+          "to": "c11",
+          "label": "reads needs_review/",
+          "dashed": true
+        }
+      ],
+      "legend": [
+        "Green: service module; purple: LLM-facing module; blue: entry points; yellow: data stores",
+        "Phase 2 and Phase 3 components reuse the same pipeline (C-04 to C-10)",
+        "Only C-05, C-13 and C-10 cross the boundary to Anthropic"
+      ]
+    },
+    {
+      "name": "seq-batch-run",
+      "title": "D-03 Batch run (J-1)",
+      "kind": "sequence",
+      "participants": [
+        {
+          "id": "eng",
+          "label": "FDE engineer",
+          "type": "person"
+        },
+        {
+          "id": "cli",
+          "label": "C-01 CLI",
+          "type": "app"
+        },
+        {
+          "id": "orch",
+          "label": "C-04 Run orchestrator"
+        },
+        {
+          "id": "ing",
+          "label": "C-03 Ingestion guard"
+        },
+        {
+          "id": "ext",
+          "label": "C-05 Extraction client",
+          "type": "ai"
+        },
+        {
+          "id": "api",
+          "label": "Claude Messages API",
+          "type": "external"
+        },
+        {
+          "id": "val",
+          "label": "C-07 Validation engine"
+        },
+        {
+          "id": "rtr",
+          "label": "C-09 Outcome router"
+        },
+        {
+          "id": "cost",
+          "label": "C-10 Cost ledger"
+        }
+      ],
+      "messages": [
+        {
+          "from": "eng",
+          "to": "cli",
+          "label": "extract-invoices --input ./invoices --output ./out"
+        },
+        {
+          "from": "cli",
+          "to": "orch",
+          "label": "run(config snapshot, run_id)",
+          "note": "Fails fast if the price table lacks the model (FR-COST-02)"
+        },
+        {
+          "from": "orch",
+          "to": "ing",
+          "label": "inspect files: magic bytes, size, pages, SHA-256"
+        },
+        {
+          "from": "ing",
+          "to": "orch",
+          "label": "10 queued, .docx skipped",
+          "reply": true
+        },
+        {
+          "from": "ing",
+          "to": "rtr",
+          "label": "needs_review: UNSUPPORTED_FILE or FILE_TOO_LARGE, no API call",
+          "alt": "alt: unsupported, corrupt or oversized file",
+          "alt_end": true
+        },
+        {
+          "from": "orch",
+          "to": "ext",
+          "label": "extract(invoice), up to 4 in parallel"
+        },
+        {
+          "from": "ext",
+          "to": "api",
+          "label": "POST /v1/messages: document or image block + strict record_invoice"
+        },
+        {
+          "from": "api",
+          "to": "ext",
+          "label": "tool_use record_invoice + usage",
+          "reply": true
+        },
+        {
+          "from": "ext",
+          "to": "cost",
+          "label": "usage record (attempt 1, tokens, latency)"
+        },
+        {
+          "from": "ext",
+          "to": "orch",
+          "label": "extraction (stop_reason checked)",
+          "reply": true
+        },
+        {
+          "from": "orch",
+          "to": "val",
+          "label": "validate: Pydantic schema, then BR-01..06"
+        },
+        {
+          "from": "val",
+          "to": "orch",
+          "label": "VALID",
+          "reply": true
+        },
+        {
+          "from": "orch",
+          "to": "rtr",
+          "label": "write valid/<stem>.json with metadata"
+        },
+        {
+          "from": "orch",
+          "to": "cost",
+          "label": "summarise run"
+        },
+        {
+          "from": "cost",
+          "to": "cli",
+          "label": "cost summary, counts, 50k/month projection",
+          "reply": true
+        },
+        {
+          "from": "cli",
+          "to": "eng",
+          "label": "summary printed, exit code 0",
+          "reply": true
+        }
+      ]
+    },
+    {
+      "name": "seq-schema-retry",
+      "title": "D-04 Schema failure and retry (J-2)",
+      "kind": "sequence",
+      "participants": [
+        {
+          "id": "orch",
+          "label": "C-04 Run orchestrator"
+        },
+        {
+          "id": "ext",
+          "label": "C-05 Extraction client",
+          "type": "ai"
+        },
+        {
+          "id": "api",
+          "label": "Claude Messages API",
+          "type": "external"
+        },
+        {
+          "id": "val",
+          "label": "C-07 Validation engine"
+        },
+        {
+          "id": "rty",
+          "label": "C-08 Retry controller"
+        },
+        {
+          "id": "rtr",
+          "label": "C-09 Outcome router"
+        },
+        {
+          "id": "cost",
+          "label": "C-10 Cost ledger"
+        }
+      ],
+      "messages": [
+        {
+          "from": "orch",
+          "to": "ext",
+          "label": "extract(invoice 7)"
+        },
+        {
+          "from": "ext",
+          "to": "api",
+          "label": "POST /v1/messages (attempt 1)"
+        },
+        {
+          "from": "api",
+          "to": "ext",
+          "label": "tool_use: total = \"1,250.00 EUR\"",
+          "reply": true
+        },
+        {
+          "from": "ext",
+          "to": "cost",
+          "label": "usage (attempt 1)"
+        },
+        {
+          "from": "orch",
+          "to": "val",
+          "label": "validate"
+        },
+        {
+          "from": "val",
+          "to": "orch",
+          "label": "SCHEMA failure: total is not a decimal",
+          "reply": true,
+          "note": "NO_TOOL_CALL, max_tokens and refusal are also schema failures (FR-RTY-05)"
+        },
+        {
+          "from": "orch",
+          "to": "rty",
+          "label": "schema failure: retry once (BR-08)"
+        },
+        {
+          "from": "rty",
+          "to": "ext",
+          "label": "continue conversation + tool_result is_error: field, problem, value"
+        },
+        {
+          "from": "ext",
+          "to": "api",
+          "label": "POST /v1/messages (attempt 2)"
+        },
+        {
+          "from": "api",
+          "to": "ext",
+          "label": "corrected tool_use",
+          "reply": true
+        },
+        {
+          "from": "ext",
+          "to": "cost",
+          "label": "usage (attempt 2, counted as retry cost)"
+        },
+        {
+          "from": "rty",
+          "to": "val",
+          "label": "validate attempt 2"
+        },
+        {
+          "from": "val",
+          "to": "rty",
+          "label": "VALID",
+          "reply": true
+        },
+        {
+          "from": "rty",
+          "to": "rtr",
+          "label": "write valid/<stem>.json, attempts: 2"
+        },
+        {
+          "from": "rty",
+          "to": "rtr",
+          "label": "needs_review/<stem>.json with errors from both attempts, attempts: 2",
+          "alt": "alt: attempt 2 also fails validation",
+          "alt_end": true
+        }
+      ]
+    },
+    {
+      "name": "seq-faulty-invoice",
+      "title": "D-05 Faulty invoice and API failure (J-3)",
+      "kind": "sequence",
+      "participants": [
+        {
+          "id": "orch",
+          "label": "C-04 Run orchestrator"
+        },
+        {
+          "id": "ext",
+          "label": "C-05 Extraction client",
+          "type": "ai"
+        },
+        {
+          "id": "api",
+          "label": "Claude Messages API",
+          "type": "external"
+        },
+        {
+          "id": "val",
+          "label": "C-07 Validation engine"
+        },
+        {
+          "id": "rtr",
+          "label": "C-09 Outcome router"
+        },
+        {
+          "id": "cost",
+          "label": "C-10 Cost ledger"
+        }
+      ],
+      "messages": [
+        {
+          "from": "orch",
+          "to": "ext",
+          "label": "extract(invoice 9)"
+        },
+        {
+          "from": "ext",
+          "to": "api",
+          "label": "POST /v1/messages"
+        },
+        {
+          "from": "api",
+          "to": "ext",
+          "label": "tool_use: total 1,250.00 as printed",
+          "reply": true
+        },
+        {
+          "from": "ext",
+          "to": "cost",
+          "label": "usage (attempt 1)"
+        },
+        {
+          "from": "orch",
+          "to": "val",
+          "label": "validate"
+        },
+        {
+          "from": "val",
+          "to": "val",
+          "label": "BR-02: lines + tax = 1,205.00, stated 1,250.00"
+        },
+        {
+          "from": "val",
+          "to": "orch",
+          "label": "RULE failure TOTAL_MISMATCH: no retry (BR-08)",
+          "reply": true
+        },
+        {
+          "from": "orch",
+          "to": "rtr",
+          "label": "needs_review/<stem>.json + index.csv row",
+          "note": "Stated total 1,250.00 differs from computed 1,205.00 (difference 45.00)"
+        },
+        {
+          "from": "api",
+          "to": "ext",
+          "label": "HTTP 429 / 529 / 5xx or timeout",
+          "reply": true,
+          "alt": "alt: transport failure (FR-RTY-04)"
+        },
+        {
+          "from": "ext",
+          "to": "api",
+          "label": "SDK backoff, up to 2 retries (not a validation attempt)"
+        },
+        {
+          "from": "ext",
+          "to": "orch",
+          "label": "API_ERROR after retries",
+          "reply": true
+        },
+        {
+          "from": "orch",
+          "to": "rtr",
+          "label": "errors/<stem>.json API_ERROR; run continues; exit code non-zero",
+          "alt_end": true
+        }
+      ]
+    },
+    {
+      "name": "seq-bulk-batch",
+      "title": "D-06 Bulk batch run (Phase 3)",
+      "kind": "sequence",
+      "participants": [
+        {
+          "id": "op",
+          "label": "Scheduler or operator",
+          "type": "person"
+        },
+        {
+          "id": "br",
+          "label": "C-13 Batch runner"
+        },
+        {
+          "id": "ing",
+          "label": "C-03 Ingestion guard"
+        },
+        {
+          "id": "bapi",
+          "label": "Message Batches API",
+          "type": "external"
+        },
+        {
+          "id": "val",
+          "label": "C-07 Validation engine"
+        },
+        {
+          "id": "rtr",
+          "label": "C-09 Outcome router"
+        },
+        {
+          "id": "cost",
+          "label": "C-10 Cost ledger"
+        }
+      ],
+      "messages": [
+        {
+          "from": "op",
+          "to": "br",
+          "label": "extract-invoices --batch"
+        },
+        {
+          "from": "br",
+          "to": "ing",
+          "label": "inspect files, SHA-256, skip already processed"
+        },
+        {
+          "from": "br",
+          "to": "bapi",
+          "label": "create batch: custom_id = SHA-256, same cached prefix"
+        },
+        {
+          "from": "bapi",
+          "to": "br",
+          "label": "batch id, in_progress",
+          "reply": true
+        },
+        {
+          "from": "br",
+          "to": "bapi",
+          "label": "poll until ended (results within 24 h)"
+        },
+        {
+          "from": "bapi",
+          "to": "br",
+          "label": "results, any order",
+          "reply": true
+        },
+        {
+          "from": "br",
+          "to": "rtr",
+          "label": "errors/<stem>.json API_ERROR, listed in summary",
+          "alt": "alt: result errored, canceled or expired",
+          "alt_end": true
+        },
+        {
+          "from": "br",
+          "to": "val",
+          "label": "validate each result, matched by custom_id"
+        },
+        {
+          "from": "br",
+          "to": "bapi",
+          "label": "second batch: schema-failure retries with tool_result is_error"
+        },
+        {
+          "from": "br",
+          "to": "rtr",
+          "label": "write valid/ or needs_review/"
+        },
+        {
+          "from": "br",
+          "to": "cost",
+          "label": "usage with batch discount; saving vs interactive"
+        }
+      ]
+    },
+    {
+      "name": "deployment",
+      "title": "D-07 Deployment",
+      "direction": "LR",
+      "groups": [
+        {
+          "id": "ws",
+          "label": "Engineer workstation (MVP, Phase 2): Windows, macOS or Linux"
+        },
+        {
+          "id": "aws",
+          "label": "AWS account, pilot region (Phase 3)"
+        },
+        {
+          "id": "priv",
+          "label": "EKS cluster: private subnets (2 AZs)",
+          "parent": "aws"
+        },
+        {
+          "id": "datasub",
+          "label": "VPC data subnets (2 AZs)",
+          "parent": "aws"
+        },
+        {
+          "id": "anth",
+          "label": "Anthropic (third party)"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "eng",
+          "label": "FDE engineer",
+          "type": "person",
+          "layer": 0,
+          "order": 0
+        },
+        {
+          "id": "client",
+          "label": "Integration client (corporate network)",
+          "type": "external",
+          "layer": 0,
+          "order": 3
+        },
+        {
+          "id": "proc",
+          "label": "Python 3.10+ venv: CLI, Uvicorn (Phase 2)",
+          "type": "service",
+          "layer": 1,
+          "order": 0,
+          "tech": "C-01..C-15",
+          "group": "ws"
+        },
+        {
+          "id": "lfs",
+          "label": "Local folders: invoices/, out/, logs/",
+          "type": "datastore",
+          "layer": 2,
+          "order": 0,
+          "tech": "OS-level ACL",
+          "group": "ws"
+        },
+        {
+          "id": "alb",
+          "label": "Internal ALB (TLS), from Ingress via AWS LB Controller",
+          "type": "network",
+          "layer": 1,
+          "order": 3,
+          "group": "aws"
+        },
+        {
+          "id": "apisvc",
+          "label": "Deployment: HTTP API (Helm)",
+          "type": "service",
+          "layer": 2,
+          "order": 3,
+          "tech": "C-12 + pipeline, 2-6 pods, HPA, PDB",
+          "group": "priv"
+        },
+        {
+          "id": "batch",
+          "label": "CronJob: batch runner (Helm)",
+          "type": "service",
+          "layer": 2,
+          "order": 4,
+          "tech": "C-13, concurrencyPolicy Forbid",
+          "group": "priv"
+        },
+        {
+          "id": "rds",
+          "label": "RDS PostgreSQL",
+          "type": "datastore",
+          "layer": 3,
+          "order": 3.5,
+          "tech": "C-16, Multi-AZ",
+          "group": "datasub"
+        },
+        {
+          "id": "s3",
+          "label": "S3 buckets: invoices, results, logs",
+          "type": "datastore",
+          "layer": 3,
+          "order": 5,
+          "tech": "C-11, SSE-KMS, lifecycle 90 d",
+          "group": "aws"
+        },
+        {
+          "id": "sm",
+          "label": "Secrets Manager + KMS",
+          "type": "security",
+          "layer": 2,
+          "order": 5,
+          "tech": "Anthropic key, API client keys",
+          "group": "aws"
+        },
+        {
+          "id": "cw",
+          "label": "CloudWatch: logs (Fluent Bit), metrics, alarms",
+          "type": "service",
+          "layer": 1,
+          "order": 5,
+          "group": "aws"
+        },
+        {
+          "id": "nat",
+          "label": "NAT gateway (egress only)",
+          "type": "network",
+          "layer": 4,
+          "order": 3.5,
+          "group": "aws"
+        },
+        {
+          "id": "anthapi",
+          "label": "api.anthropic.com: Messages, Batches, count_tokens",
+          "type": "external",
+          "layer": 5,
+          "order": 1.5,
+          "group": "anth"
+        },
+        {
+          "id": "argocd",
+          "label": "Argo CD (GitOps)",
+          "type": "service",
+          "layer": 1,
+          "order": 4,
+          "tech": "syncs Helm charts and env values",
+          "group": "priv"
+        },
+        {
+          "id": "git",
+          "label": "Git mono-repo: Helm charts, env values",
+          "type": "external",
+          "layer": 0,
+          "order": 4.5
+        },
+        {
+          "id": "ecr",
+          "label": "ECR: service images",
+          "type": "datastore",
+          "layer": 3,
+          "order": 6,
+          "tech": "immutable tags, scan on push",
+          "group": "aws"
+        }
+      ],
+      "edges": [
+        {
+          "from": "eng",
+          "to": "proc",
+          "label": "runs CLI"
+        },
+        {
+          "from": "proc",
+          "to": "lfs",
+          "label": "read / write"
+        },
+        {
+          "from": "proc",
+          "to": "anthapi",
+          "label": "HTTPS, key from env var"
+        },
+        {
+          "from": "client",
+          "to": "alb",
+          "label": "HTTPS, X-API-Key"
+        },
+        {
+          "from": "alb",
+          "to": "apisvc",
+          "label": "HTTP :8000"
+        },
+        {
+          "from": "apisvc",
+          "to": "rds",
+          "label": "TLS 5432"
+        },
+        {
+          "from": "batch",
+          "to": "rds",
+          "label": "TLS 5432"
+        },
+        {
+          "from": "apisvc",
+          "to": "s3",
+          "label": "VPC endpoint"
+        },
+        {
+          "from": "batch",
+          "to": "s3",
+          "label": "VPC endpoint"
+        },
+        {
+          "from": "apisvc",
+          "to": "sm",
+          "label": "Pod Identity + Secrets Store CSI"
+        },
+        {
+          "from": "apisvc",
+          "to": "cw",
+          "label": "logs, metrics",
+          "dashed": true
+        },
+        {
+          "from": "apisvc",
+          "to": "nat",
+          "label": "egress"
+        },
+        {
+          "from": "batch",
+          "to": "nat",
+          "label": "egress"
+        },
+        {
+          "from": "nat",
+          "to": "anthapi",
+          "label": "HTTPS 443"
+        },
+        {
+          "from": "git",
+          "to": "argocd",
+          "label": "pull desired state"
+        },
+        {
+          "from": "argocd",
+          "to": "apisvc",
+          "label": "sync",
+          "dashed": true
+        },
+        {
+          "from": "argocd",
+          "to": "batch",
+          "label": "sync",
+          "dashed": true
+        },
+        {
+          "from": "apisvc",
+          "to": "ecr",
+          "label": "image pull (endpoint)",
+          "dashed": true
+        }
+      ],
+      "legend": [
+        "MVP and Phase 2 run on one workstation; Phase 3 pilot runs on AWS",
+        "Phase 3 workloads run on Amazon EKS; Argo CD deploys Helm charts from Git, and CI has no cluster credentials",
+        "No inbound internet path in AWS: ALB is internal; egress to Anthropic via NAT",
+        "Data stays in the region except request content sent to the Claude API (A-11, DQ-3)"
+      ]
+    }
+  ]
+}

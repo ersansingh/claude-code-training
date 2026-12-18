@@ -1,0 +1,8 @@
+apiVersion: v2
+name: invoice-extraction-service
+description: Invoice Extraction Service API (and optional batch CronJob) on EKS
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"
+# Implements: T-046, T-051, T-057, NFR-12, SC-29, SC-38, A-13

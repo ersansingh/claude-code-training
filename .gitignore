@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Mono-repo build outputs (ai-developer)
+.venv/
+.gradle/
+.terraform/
+*.tfstate
+*.tfstate.*
+deploy/local/.env
+
+# Terraform plan files (CI artifacts; may contain sensitive values)
+tfplan
+*.tfplan

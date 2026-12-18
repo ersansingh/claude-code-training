@@ -1,0 +1,1202 @@
+{
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Foundations",
+      "phase": "MVP",
+      "exit_criteria": "Repo installs and tests pass in CI on Windows, macOS and Linux (Python 3.10, 3.12); config and API key load safely; secret scan active"
+    },
+    {
+      "id": "M1",
+      "name": "Walking skeleton",
+      "phase": "MVP",
+      "exit_criteria": "One native PDF and one JPEG go end to end into valid/ with attempts 1 and one usage line each (J-1 happy path)"
+    },
+    {
+      "id": "M2",
+      "name": "Course MVP",
+      "phase": "MVP",
+      "exit_criteria": "Requirements §14 release criteria: 8/8 valid match ground truth, 2/2 flagged (TOTAL_MISMATCH, MISSING_PO), 1 cost summary, retry with error feedback demonstrated"
+    },
+    {
+      "id": "M3",
+      "name": "Assignment and hardening",
+      "phase": "MVP / Phase 2",
+      "exit_criteria": "Extended set (+5) passes NFR-01/02; injection and malformed-file cases pass; resume, purge and review hardening verified"
+    },
+    {
+      "id": "M4",
+      "name": "HTTP API and caching",
+      "phase": "Phase 2",
+      "exit_criteria": "OpenAPI contract tests pass for extractInvoice and getHealth; 401/413/415/422/502 verified; cache_read_input_tokens > 0 on invoices 2..n"
+    },
+    {
+      "id": "M5",
+      "name": "Pilot platform",
+      "phase": "Phase 3",
+      "exit_criteria": "Terraform-provisioned AWS environment with a private EKS cluster, Argo CD-managed add-ons and GitOps deployment, internal-only ingress, allow-listed egress, S3 and RDS adapters, secrets and monitoring; provider data decision signed off"
+    },
+    {
+      "id": "M6",
+      "name": "Bulk batches and pilot release",
+      "phase": "Phase 3",
+      "exit_criteria": "Batch run matches results by custom_id; restore drill and load test passed; security verification and incident tabletop complete"
+    }
+  ],
+  "epics": [
+    {
+      "id": "E01",
+      "name": "Foundations",
+      "goal": "A repository anyone can clone, configure safely, test and run on three operating systems."
+    },
+    {
+      "id": "E02",
+      "name": "Ingestion and orchestration",
+      "goal": "Files are inspected before any spend, and each invoice is processed in isolation."
+    },
+    {
+      "id": "E03",
+      "name": "Extraction and cost",
+      "goal": "Claude returns data only through the strict tool, and every call is costed."
+    },
+    {
+      "id": "E04",
+      "name": "Validation, retry and review",
+      "goal": "Deterministic rules decide routing; one retry for schema failures; clear review output."
+    },
+    {
+      "id": "E05",
+      "name": "Quality, evaluation and hardening",
+      "goal": "Accuracy and safety are proven on ground truth and adversarial cases."
+    },
+    {
+      "id": "E06",
+      "name": "HTTP API and caching",
+      "goal": "The pipeline is available over the specified REST contract, and repeated prompts are cached."
+    },
+    {
+      "id": "E07",
+      "name": "Pilot platform",
+      "goal": "A secure, monitored AWS environment for the Phase 3 pilot."
+    },
+    {
+      "id": "E08",
+      "name": "Bulk batches and pilot release",
+      "goal": "Month-end volume through Message Batches, and the pilot ready for sign-off."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Create package skeleton, pyproject and pinned lock file",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "repo"
+      ],
+      "covers": [
+        "NFR-16"
+      ],
+      "size": "S",
+      "done_when": "pip install -e . and pytest succeed on a clean machine; dependencies pinned with hashes"
+    },
+    {
+      "id": "T-002",
+      "title": "Set up CI: ruff, mypy, pytest OS matrix, secret scan, pip-audit",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "ci"
+      ],
+      "covers": [
+        "NFR-16",
+        "SC-10",
+        "SC-29"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "size": "M",
+      "done_when": "PR pipeline green on 3 OSes x Python 3.10/3.12; a seeded fake key fails the build"
+    },
+    {
+      "id": "T-003",
+      "title": "Implement typed config loader with bounds and config hash",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-02"
+      ],
+      "covers": [
+        "NFR-13",
+        "FR-EXT-09",
+        "FR-VAL-10",
+        "FR-COST-02",
+        "SC-25"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "size": "M",
+      "done_when": "Unit tests: model missing from price table and tolerance > 1.00 rejected at start; config hash stable across runs"
+    },
+    {
+      "id": "T-004",
+      "title": "Load Anthropic API key from environment only",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-02",
+        "C-05"
+      ],
+      "covers": [
+        "NFR-07",
+        "SC-08"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "size": "S",
+      "done_when": "Missing key gives a clear error; no CLI flag accepts a key; key absent from repr, logs and outputs (grep test)"
+    },
+    {
+      "id": "T-005",
+      "title": "Implement structured JSON logger with allow-list and redaction",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-15"
+      ],
+      "covers": [
+        "NFR-08",
+        "NFR-15",
+        "SC-09"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "size": "M",
+      "done_when": "Formatter test drops line items, IBAN patterns and key patterns; one line per attempt with fixed fields"
+    },
+    {
+      "id": "T-006",
+      "title": "Define domain models (InvoiceExtraction, Money, Reason codes, usage)",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-07",
+        "C-06"
+      ],
+      "covers": [
+        "FR-VAL-01",
+        "BR-01",
+        "BR-07"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "size": "M",
+      "done_when": "Models accept the OpenAPI examples and reject \"1,250.00 EUR\" and \"EURO\" with field-named errors"
+    },
+    {
+      "id": "T-007",
+      "title": "Implement Anthropic Console setup: key per environment and spend limit",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-11"
+      ],
+      "size": "XS",
+      "done_when": "Dev and eval keys exist with a workspace spend limit; recorded in the runbook"
+    },
+    {
+      "id": "T-008",
+      "title": "Build CLI entry point with progress and exit codes",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-01"
+      ],
+      "covers": [
+        "US-01",
+        "FR-ING-01",
+        "FR-OUT-03",
+        "NFR-17",
+        "NFR-18"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "size": "S",
+      "done_when": "extract-invoices --input --output runs; progress line per invoice in words; exit 0 or non-zero per FR-OUT-03"
+    },
+    {
+      "id": "T-009",
+      "title": "Implement ingestion guard: listing, magic bytes, size and page limits, SHA-256",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-03"
+      ],
+      "covers": [
+        "FR-ING-01",
+        "FR-ING-02",
+        "FR-ING-03",
+        "SC-01",
+        "SC-02"
+      ],
+      "depends_on": [
+        "T-006"
+      ],
+      "size": "M",
+      "done_when": "Tests: .docx skipped; ZIP named inv.pdf gives UNSUPPORTED_FILE; 45 MB file gives FILE_TOO_LARGE; no API call in either case"
+    },
+    {
+      "id": "T-010",
+      "title": "Implement sequential run orchestrator with per-invoice error isolation",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-04"
+      ],
+      "covers": [
+        "FR-ING-04",
+        "NFR-11"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-009"
+      ],
+      "size": "M",
+      "done_when": "An exception on invoice 3 is recorded and invoices 4..10 still complete"
+    },
+    {
+      "id": "T-011",
+      "title": "Build prompt and schema registry with versioned prompt and deterministic tool schema",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-06"
+      ],
+      "covers": [
+        "FR-EXT-04",
+        "FR-EXT-06",
+        "NFR-09",
+        "NFR-14",
+        "SC-03"
+      ],
+      "depends_on": [
+        "T-006"
+      ],
+      "size": "M",
+      "done_when": "Tool schema generated from the Pydantic model is byte-identical across runs; prompt states copy-as-printed, null-if-absent, document is data"
+    },
+    {
+      "id": "T-012",
+      "title": "Implement extraction client: content blocks, strict tool, tool_choice mode, stop_reason",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-05"
+      ],
+      "covers": [
+        "FR-EXT-01",
+        "FR-EXT-02",
+        "FR-EXT-03",
+        "FR-EXT-04",
+        "FR-EXT-05",
+        "FR-RTY-05",
+        "SC-04",
+        "ADR-03"
+      ],
+      "depends_on": [
+        "T-004",
+        "T-011"
+      ],
+      "size": "L",
+      "done_when": "Recorded-response tests: PDF sends a document block, JPEG an image block; text-only reply gives NO_TOOL_CALL; max_tokens gives TRUNCATED; mode logged at start"
+    },
+    {
+      "id": "T-013",
+      "title": "Implement usage and cost ledger with Decimal pricing and JSONL log",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-10"
+      ],
+      "covers": [
+        "FR-COST-01",
+        "FR-COST-02",
+        "FR-COST-04",
+        "NFR-05"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-006"
+      ],
+      "size": "M",
+      "done_when": "4,000 input + 500 output tokens at 4/20 US$ per M costs exactly 0.026; one JSONL line per call"
+    },
+    {
+      "id": "T-014",
+      "title": "Implement outcome router with atomic writes to valid/, needs_review/, errors/",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-09",
+        "C-11"
+      ],
+      "covers": [
+        "FR-OUT-01",
+        "FR-REV-01",
+        "FR-REV-04",
+        "SC-06"
+      ],
+      "depends_on": [
+        "T-006"
+      ],
+      "size": "M",
+      "done_when": "Valid output reloads into the Pydantic model with metadata; intersection of valid/ and needs_review/ stems is empty"
+    },
+    {
+      "id": "T-015",
+      "title": "Wire the walking skeleton end to end",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-04"
+      ],
+      "covers": [
+        "US-01",
+        "US-02"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-010",
+        "T-012",
+        "T-013",
+        "T-014"
+      ],
+      "size": "S",
+      "done_when": "One native PDF and one JPEG land in valid/ with attempts 1 and a usage line each"
+    },
+    {
+      "id": "T-016",
+      "title": "Add SDK transport retries, timeout and API_ERROR handling",
+      "epic": "E03",
+      "milestone": "M2",
+      "components": [
+        "C-05"
+      ],
+      "covers": [
+        "FR-RTY-04",
+        "SC-13"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "size": "S",
+      "done_when": "Simulated 529 then success gives attempts 1 with a separate transport-retry log; persistent failure writes errors/ API_ERROR"
+    },
+    {
+      "id": "T-017",
+      "title": "Implement business rules engine and failure classification",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-07"
+      ],
+      "covers": [
+        "FR-VAL-02",
+        "FR-VAL-03",
+        "FR-VAL-04",
+        "FR-VAL-05",
+        "FR-VAL-06",
+        "FR-VAL-07",
+        "FR-VAL-09",
+        "BR-02..05",
+        "SC-05"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-006"
+      ],
+      "size": "L",
+      "done_when": "Offline tests: each rule has a passing and failing case; 0.01 rounding passes; 1,250 vs 1,205 gives TOTAL_MISMATCH with expected and actual"
+    },
+    {
+      "id": "T-018",
+      "title": "Implement retry controller with is_error feedback",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-08"
+      ],
+      "covers": [
+        "FR-RTY-01",
+        "FR-RTY-02",
+        "FR-RTY-03",
+        "BR-08"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-017"
+      ],
+      "size": "M",
+      "done_when": "Retry request contains tool_result is_error naming the field and value; success gives attempts 2; double failure lists both error sets"
+    },
+    {
+      "id": "T-019",
+      "title": "Write review messages and index.csv with formula-injection escaping",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-09"
+      ],
+      "covers": [
+        "FR-REV-02",
+        "FR-REV-03",
+        "SC-23"
+      ],
+      "depends_on": [
+        "T-014",
+        "T-017"
+      ],
+      "size": "S",
+      "done_when": "Message reads \"Stated total 1,250.00 ≠ computed 1,205.00 (difference 45.00)\"; supplier \"=HYPERLINK(...)\" is escaped in the CSV"
+    },
+    {
+      "id": "T-020",
+      "title": "Add bounded concurrency and locked duplicate registry",
+      "epic": "E02",
+      "milestone": "M2",
+      "components": [
+        "C-04",
+        "C-07"
+      ],
+      "covers": [
+        "NFR-03",
+        "NFR-04",
+        "FR-VAL-08",
+        "BR-06"
+      ],
+      "depends_on": [
+        "T-015",
+        "T-017"
+      ],
+      "size": "M",
+      "done_when": "10 invoices at concurrency 4 finish in under 5 minutes; two copies of INV-1001 give one POSSIBLE_DUPLICATE"
+    },
+    {
+      "id": "T-021",
+      "title": "Build run summary and manifest with config hash, user and output digests",
+      "epic": "E03",
+      "milestone": "M2",
+      "components": [
+        "C-10",
+        "C-09"
+      ],
+      "covers": [
+        "FR-COST-03",
+        "FR-OUT-02",
+        "SC-21",
+        "SC-26"
+      ],
+      "depends_on": [
+        "T-013",
+        "T-014"
+      ],
+      "size": "M",
+      "done_when": "Exactly one summary per run with totals, average, retry cost and 50k projection; manifest digests verify the outputs"
+    },
+    {
+      "id": "T-022",
+      "title": "Build evaluation harness with ground truth and tool_choice probe",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "FR-TEST-01",
+        "NFR-01",
+        "NFR-02",
+        "SC-07"
+      ],
+      "depends_on": [
+        "T-015"
+      ],
+      "size": "M",
+      "done_when": "eval reports field-level and routing accuracy for the course set; probe records the tool_choice mode per model"
+    },
+    {
+      "id": "T-023",
+      "title": "Complete offline rule test suite with network blocked in CI",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-07",
+        "ci"
+      ],
+      "covers": [
+        "FR-TEST-03"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-017"
+      ],
+      "size": "S",
+      "done_when": "CI job with no network runs every rule test (pass and fail case per rule) green"
+    },
+    {
+      "id": "T-024",
+      "title": "Run the course acceptance and demo",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "US-12",
+        "US-05",
+        "US-06",
+        "US-07"
+      ],
+      "depends_on": [
+        "T-016",
+        "T-018",
+        "T-019",
+        "T-020",
+        "T-021",
+        "T-022",
+        "T-023"
+      ],
+      "size": "S",
+      "done_when": "8/8 valid match ground truth, 2/2 flagged with correct codes, 1 cost summary, retry shown in the demo"
+    },
+    {
+      "id": "T-025",
+      "title": "Create extended test set with scan, multi-page, non-EUR/USD, injection and malformed cases",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "FR-TEST-02",
+        "NFR-09",
+        "SC-30"
+      ],
+      "depends_on": [
+        "T-022"
+      ],
+      "size": "M",
+      "done_when": "+5 synthetic invoices with ground truth plus injection and malformed files; all pass with 0 false negatives"
+    },
+    {
+      "id": "T-026",
+      "title": "Add document-type and low-confidence routing",
+      "epic": "E04",
+      "milestone": "M3",
+      "components": [
+        "C-06",
+        "C-07"
+      ],
+      "covers": [
+        "FR-EXT-07",
+        "FR-EXT-08"
+      ],
+      "depends_on": [
+        "T-017"
+      ],
+      "size": "S",
+      "done_when": "Credit note gives NOT_AN_INVOICE; a low-confidence required field gives LOW_CONFIDENCE"
+    },
+    {
+      "id": "T-027",
+      "title": "Implement processed index for resume and --force",
+      "epic": "E02",
+      "milestone": "M3",
+      "components": [
+        "C-03",
+        "C-09"
+      ],
+      "covers": [
+        "FR-ING-05",
+        "NFR-11"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-014"
+      ],
+      "size": "M",
+      "done_when": "Killed run restarted skips completed invoices (same hash, prompt version, model); --force reprocesses"
+    },
+    {
+      "id": "T-028",
+      "title": "Add retention purge command",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "C-09",
+        "C-11"
+      ],
+      "covers": [
+        "NFR-10",
+        "SC-20"
+      ],
+      "depends_on": [
+        "T-014"
+      ],
+      "size": "S",
+      "done_when": "purge deletes sources and outputs older than the configured days on dated fixtures, and nothing newer"
+    },
+    {
+      "id": "T-029",
+      "title": "Harden workstation outputs: folder permissions and encryption prerequisite check",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "SC-18",
+        "SC-19"
+      ],
+      "depends_on": [
+        "T-014"
+      ],
+      "size": "S",
+      "done_when": "Setup script restricts out/ to the engineer and AP group; README states the disk-encryption prerequisite"
+    },
+    {
+      "id": "T-030",
+      "title": "Compare models on the extended set for the default-model decision",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "ADR-07",
+        "NFR-05"
+      ],
+      "depends_on": [
+        "T-025"
+      ],
+      "size": "S",
+      "done_when": "Report of accuracy, routing and cost per invoice for Opus 5.5, Sonnet 5.5 and Haiku 5.5"
+    },
+    {
+      "id": "T-031",
+      "title": "Measure latency percentiles from the usage log",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "C-10"
+      ],
+      "covers": [
+        "NFR-03"
+      ],
+      "depends_on": [
+        "T-024"
+      ],
+      "size": "XS",
+      "done_when": "p95 per single-page invoice <= 30 s across 3 runs, reported in the README"
+    },
+    {
+      "id": "T-032",
+      "title": "Publish output contract, asset inventory and security RACI",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "docs"
+      ],
+      "covers": [
+        "SC-35",
+        "SC-36",
+        "SC-37"
+      ],
+      "size": "S",
+      "done_when": "Docs state valid means extracted and consistent, not approved for payment; assets and owners listed; reviewed by the finance manager"
+    },
+    {
+      "id": "T-033",
+      "title": "Write incident runbooks",
+      "epic": "E05",
+      "milestone": "M3",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-32"
+      ],
+      "size": "S",
+      "done_when": "Runbooks for key compromise, output exposure, API abuse and suspected fraudulent valid invoice reviewed by security"
+    },
+    {
+      "id": "T-034",
+      "title": "Create FastAPI app with /health and /docs",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "getHealth",
+        "FR-API-04",
+        "FR-API-05"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "size": "S",
+      "done_when": "GET /health returns 200 with model and prompt_version without a key; Uvicorn bound to 127.0.0.1"
+    },
+    {
+      "id": "T-035",
+      "title": "Implement per-client API key authentication",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "FR-API-03",
+        "SC-14"
+      ],
+      "depends_on": [
+        "T-034"
+      ],
+      "size": "M",
+      "done_when": "Missing, wrong and revoked keys give 401 problem+json before the body is read; no model call"
+    },
+    {
+      "id": "T-036",
+      "title": "Implement extractInvoice handler with discriminated 200 response",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-12",
+        "C-04"
+      ],
+      "covers": [
+        "extractInvoice",
+        "FR-API-01",
+        "US-09"
+      ],
+      "depends_on": [
+        "T-024",
+        "T-035"
+      ],
+      "size": "L",
+      "done_when": "Valid PDF gives 200 outcome valid; faulty-total invoice gives 200 needs_review with TOTAL_MISMATCH"
+    },
+    {
+      "id": "T-037",
+      "title": "Map errors to RFC 9457 problem responses",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "FR-API-02"
+      ],
+      "depends_on": [
+        "T-036"
+      ],
+      "size": "S",
+      "done_when": ".txt gives 415, 45 MB gives 413, no file part gives 422, upstream failure gives 502, each with the spec's code"
+    },
+    {
+      "id": "T-038",
+      "title": "Add OpenAPI contract tests and spec validation to CI",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-12",
+        "ci"
+      ],
+      "covers": [
+        "extractInvoice",
+        "getHealth",
+        "FR-API-02"
+      ],
+      "depends_on": [
+        "T-037"
+      ],
+      "size": "M",
+      "done_when": "Every response in the test suite validates against the spec; spec examples used as fixtures; check_openapi.py runs in CI"
+    },
+    {
+      "id": "T-039",
+      "title": "Add per-client rate limit and upload size cap",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "SC-16"
+      ],
+      "depends_on": [
+        "T-035"
+      ],
+      "size": "S",
+      "done_when": "Above the configured rate a client gets 429 with Retry-After (behind a config flag until GD-05 is decided)"
+    },
+    {
+      "id": "T-040",
+      "title": "Enable prompt caching with byte-identical prefix and pre-flight check",
+      "epic": "E06",
+      "milestone": "M4",
+      "components": [
+        "C-05",
+        "C-06",
+        "C-10"
+      ],
+      "covers": [
+        "FR-OPT-01",
+        "FR-OPT-02",
+        "FR-COST-05",
+        "NFR-06"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "size": "M",
+      "done_when": "Two consecutive requests have identical bytes before the breakpoint; invoices 2..n report cache_read_input_tokens > 0"
+    },
+    {
+      "id": "T-041",
+      "title": "Provision AWS baseline with Terraform: VPC, EKS cluster, ECR, endpoints, KMS",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "ADR-10",
+        "SC-15",
+        "SC-17",
+        "SC-18"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "size": "L",
+      "done_when": "terraform apply in staging creates a private-endpoint EKS cluster (managed node group, 2 AZs, SSO access entries, KMS envelope encryption) and ECR; policy checks pass; external scan finds no open ports"
+    },
+    {
+      "id": "T-042",
+      "title": "Add egress allow-list with Network Firewall and NAT",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-28"
+      ],
+      "depends_on": [
+        "T-041"
+      ],
+      "size": "M",
+      "done_when": "From a pod, api.anthropic.com:443 succeeds and any other host fails"
+    },
+    {
+      "id": "T-043",
+      "title": "Integrate Secrets Manager via Secrets Store CSI Driver and EKS Pod Identity roles",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra",
+        "C-05",
+        "C-12"
+      ],
+      "covers": [
+        "NFR-07",
+        "SC-08",
+        "SC-27"
+      ],
+      "depends_on": [
+        "T-041",
+        "T-055"
+      ],
+      "size": "M",
+      "done_when": "Each service account reads only its own secret; no application secret is stored as a Kubernetes Secret; IAM Access Analyzer shows no broader access"
+    },
+    {
+      "id": "T-044",
+      "title": "Implement S3 storage adapter with SSE-KMS, versioning, Object Lock and lifecycle",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "C-11",
+        "C-09"
+      ],
+      "covers": [
+        "INT-04",
+        "SC-19",
+        "SC-20",
+        "SC-21"
+      ],
+      "depends_on": [
+        "T-027",
+        "T-041"
+      ],
+      "size": "L",
+      "done_when": "Same outputs as the FS adapter through the storage port; manifests locked; lifecycle rule deletes after 90 days"
+    },
+    {
+      "id": "T-045",
+      "title": "Implement results index DB on RDS with parameterised queries and back-fill",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "C-16"
+      ],
+      "covers": [
+        "FR-VAL-08",
+        "SC-24"
+      ],
+      "depends_on": [
+        "T-041"
+      ],
+      "size": "L",
+      "done_when": "Cross-run duplicate detected via unique index; DB role limited to its tables; back-fill imports existing outputs"
+    },
+    {
+      "id": "T-046",
+      "title": "Build container image and Helm chart; deploy the API to EKS with probes, HPA and PDB",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra",
+        "C-12"
+      ],
+      "covers": [
+        "NFR-12",
+        "SC-29"
+      ],
+      "depends_on": [
+        "T-038",
+        "T-041",
+        "T-055",
+        "T-056"
+      ],
+      "size": "M",
+      "done_when": "Argo CD syncs the chart; 2+ pods across 2 AZs healthy behind the internal ALB; HPA scales 2-6; image scan clean; read-only root filesystem"
+    },
+    {
+      "id": "T-047",
+      "title": "Set up Container Insights, Fluent Bit to CloudWatch, alarms and CloudTrail",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra",
+        "C-15"
+      ],
+      "covers": [
+        "NFR-15",
+        "SC-12",
+        "SC-26",
+        "SC-34"
+      ],
+      "depends_on": [
+        "T-046"
+      ],
+      "size": "M",
+      "done_when": "Synthetic metrics trigger each alarm; log delete denied to all roles"
+    },
+    {
+      "id": "T-048",
+      "title": "Obtain provider data-processing sign-off",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "SC-31"
+      ],
+      "size": "S",
+      "done_when": "Security and compliance approve Anthropic API terms, or the Bedrock option is chosen (GD-02)"
+    },
+    {
+      "id": "T-055",
+      "title": "Install cluster add-ons through Argo CD: AWS LB Controller, Secrets Store CSI, Fluent Bit, metrics-server, Cluster Autoscaler",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "ADR-10",
+        "NFR-12"
+      ],
+      "depends_on": [
+        "T-056"
+      ],
+      "size": "M",
+      "done_when": "All add-ons Healthy and Synced in Argo CD in staging; an Ingress creates an internal ALB; a test pod mounts a Secrets Manager value"
+    },
+    {
+      "id": "T-056",
+      "title": "Bootstrap Argo CD with app-of-apps, ApplicationSet per environment, SSO RBAC and sync policies",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-39",
+        "ADR-10"
+      ],
+      "depends_on": [
+        "T-041"
+      ],
+      "size": "M",
+      "done_when": "Argo CD syncs only from the protected branch; auto-sync in staging, manual sync in production; CI holds no cluster credentials; drift is detected and reverted"
+    },
+    {
+      "id": "T-057",
+      "title": "Apply Kubernetes workload hardening: Pod Security restricted, default-deny NetworkPolicies, RBAC without exec",
+      "epic": "E07",
+      "milestone": "M5",
+      "components": [
+        "infra",
+        "C-12",
+        "C-13"
+      ],
+      "covers": [
+        "SC-38"
+      ],
+      "depends_on": [
+        "T-046"
+      ],
+      "size": "S",
+      "done_when": "A privileged pod is rejected at admission; cross-namespace traffic is blocked; kubectl exec is denied to non-break-glass roles; kube-bench report has no high findings"
+    },
+    {
+      "id": "T-049",
+      "title": "Implement batch runner with custom_id matching and retry batch",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "C-13"
+      ],
+      "covers": [
+        "FR-OPT-03",
+        "FR-OPT-04",
+        "SC-22"
+      ],
+      "depends_on": [
+        "T-018",
+        "T-044"
+      ],
+      "size": "L",
+      "done_when": "Shuffled results saved to the right files; expired result becomes API_ERROR; schema failures retried in a second batch"
+    },
+    {
+      "id": "T-050",
+      "title": "Price batch calls with the batch discount and report savings",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "C-10",
+        "C-13"
+      ],
+      "covers": [
+        "FR-OPT-05"
+      ],
+      "depends_on": [
+        "T-049"
+      ],
+      "size": "S",
+      "done_when": "Summary shows batch cost and the saving against interactive prices"
+    },
+    {
+      "id": "T-051",
+      "title": "Schedule the batch runner as a Kubernetes CronJob in the Helm chart",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "infra",
+        "C-13"
+      ],
+      "covers": [
+        "A-13"
+      ],
+      "depends_on": [
+        "T-046",
+        "T-049"
+      ],
+      "size": "S",
+      "done_when": "CronJob (concurrencyPolicy Forbid) processes new objects in the input prefix and writes a manifest"
+    },
+    {
+      "id": "T-052",
+      "title": "Run backup and restore drill",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "infra",
+        "C-16"
+      ],
+      "covers": [
+        "SC-33"
+      ],
+      "depends_on": [
+        "T-045"
+      ],
+      "size": "S",
+      "done_when": "RDS restored to a point in time and S3 objects recovered from versions within 1 hour"
+    },
+    {
+      "id": "T-053",
+      "title": "Load and availability test of the pilot API",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "NFR-12",
+        "NFR-03"
+      ],
+      "depends_on": [
+        "T-046"
+      ],
+      "size": "M",
+      "done_when": "Planned peak load sustained with p95 within NFR-03; pod and node failures absorbed without errors"
+    },
+    {
+      "id": "T-054",
+      "title": "Run security verification and incident tabletop for pilot readiness",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "security"
+      ],
+      "covers": [
+        "SC-32",
+        "SC-34"
+      ],
+      "depends_on": [
+        "T-033",
+        "T-047",
+        "T-048",
+        "T-052",
+        "T-057"
+      ],
+      "size": "M",
+      "done_when": "Every SC verification in the security architecture executed and recorded; tabletop actions closed"
+    }
+  ],
+  "deferred": []
+}

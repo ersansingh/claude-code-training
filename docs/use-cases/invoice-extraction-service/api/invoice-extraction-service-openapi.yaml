@@ -1,0 +1,695 @@
+openapi: 3.1.0
+info:
+  title: Invoice Extraction Service API
+  version: 0.1.0
+  summary: Extract and validate structured data from one supplier invoice per request.
+  description: |
+    Synchronous HTTP interface (Phase 2, INT-05) to the Invoice Extraction Service.
+    A client uploads one invoice (PDF, PNG or JPEG). The service extracts the fields
+    with Claude through a strict tool, validates them with a typed schema and the
+    business rules (BR-01..BR-08), and returns either a **valid** extraction or a
+    **needs_review** result with reason codes. Both outcomes are HTTP 200, because the
+    request succeeded; only request and upstream failures are HTTP errors (FR-API-02).
+
+    Implements FR-API-01..05 of the requirements and component C-12 of the HLSA
+    (see `x-source-documents`). The interactive OpenAPI UI is served by FastAPI at
+    `/docs` (FR-API-05); it is not an API operation.
+
+    ## Authentication
+    Every operation except `GET /health` needs an API key in the `X-API-Key` header
+    (FR-API-03). Keys are issued per client and revocable. A missing, unknown or revoked
+    key returns **401**, and no extraction or model call is made. Never send the key in a
+    URL or query string.
+
+    ## Errors
+    All errors use RFC 9457 Problem Details (`application/problem+json`). Clients should
+    branch on `status` and the machine-readable `code`:
+
+    | Status | `code` | Meaning |
+    |--------|--------|---------|
+    | 401 | `UNAUTHORIZED` | Missing or invalid `X-API-Key` |
+    | 413 | `FILE_TOO_LARGE` | File over the size limit (default 30 MB) or over 20 pages |
+    | 415 | `UNSUPPORTED_FILE` | Not a PDF, PNG or JPEG by content, or corrupt |
+    | 422 | `INVALID_REQUEST` | Malformed request, e.g. no `file` part or more than one file |
+    | 502 | `API_ERROR` | The upstream model call failed after the service's retries |
+    | 500 | `INTERNAL_ERROR` | Unexpected server error |
+
+    ## Limits
+    - One file per request; size limit 30 MB and 20 pages, configurable (FR-ING-03).
+    - Expect up to ~30 s per single-page invoice (NFR-03 p95), longer when the single
+      validation retry runs (FR-RTY-01). Use a client timeout of at least 120 s.
+
+    ## Versioning
+    The major version is in the path (`/v1`). Additive changes (new optional fields, new
+    reason codes) don't change it; clients must ignore unknown fields and treat unknown
+    reason codes as needing review. `info.version` versions this document.
+
+    ## Open questions
+    - **Rate limiting:** the security architecture (SC-16) proposes a per-client rate
+      limit, which would add `429` with `Retry-After`. Not in the requirements yet.
+    - **Idempotency and re-submission:** the requirements don't say whether re-posting the
+      same file returns the stored result (by SHA-256) or reprocesses it. An
+      `Idempotency-Key` header or a `force` flag would need a requirement.
+    - **Asynchronous bulk submission:** Phase 3 batch processing (FR-OPT-03..05) is a CLI
+      mode; no HTTP endpoint for submitting or polling batches is required.
+    - **Production host name** for the Phase 3 server is a placeholder.
+  contact:
+    name: Invoice Extraction Service team (FDE engineering pair)
+servers:
+  - url: http://127.0.0.1:8000
+    description: Phase 2, engineer workstation. Uvicorn bound to localhost only.
+  - url: https://{host}
+    description: Phase 3 pilot behind the internal ALB (corporate network only).
+    variables:
+      host:
+        default: invoice-extraction.internal.example
+        description: Placeholder until the internal DNS name is decided.
+security:
+  - ApiKeyAuth: []
+tags:
+  - name: Invoices
+    description: Submit an invoice and receive its validated extraction or review reasons.
+  - name: Health
+    description: Liveness and configuration information for monitoring and load balancers.
+paths:
+  /v1/invoices/extract:
+    post:
+      operationId: extractInvoice
+      summary: Extract and validate one invoice
+      description: |
+        Uploads one invoice file and processes it synchronously:
+        1. The file type is detected from its content and its size and page count are
+           checked before any model call (FR-ING-02, FR-ING-03).
+        2. Claude extracts the fields through the strict `record_invoice` tool
+           (FR-EXT-01..06).
+        3. The extraction is validated against the schema and business rules. A schema
+           failure gets exactly one retry with error feedback; a business-rule failure
+           is never retried (FR-VAL-09, BR-08).
+        4. The response is `outcome: valid` with the extraction, or
+           `outcome: needs_review` with reason codes, messages and the last extraction.
+
+        No data is posted to any downstream system. `valid` means "extracted and
+        consistent", not "approved for payment".
+      tags: [Invoices]
+      x-requirements: [FR-API-01, FR-API-02, FR-API-03, US-09, INT-05, FR-ING-02, FR-ING-03, FR-REV-01, FR-REV-02, FR-OUT-01, FR-COST-01]
+      x-components: [C-12, C-03, C-04, C-05, C-07, C-08, C-09, C-10]
+      requestBody:
+        required: true
+        description: Exactly one invoice file in the `file` part.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: |
+                    The invoice: PDF (native or scanned), PNG or JPEG. The type is
+                    detected from the file's content, not its name. At most 30 MB and
+                    20 pages (configurable).
+            encoding:
+              file:
+                contentType: application/pdf, image/png, image/jpeg
+      responses:
+        '200':
+          description: |
+            The invoice was processed. `outcome` tells the client whether the
+            extraction is valid or needs human review; both are successful requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionResult'
+              examples:
+                valid:
+                  summary: Valid invoice (first attempt)
+                  value:
+                    outcome: valid
+                    source:
+                      file_name: acme-inv-1001.pdf
+                      sha256: 3f1c0a9b8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a3928170615243a
+                      mime_type: application/pdf
+                      size_bytes: 184233
+                      page_count: 1
+                    extraction:
+                      document_type: invoice
+                      supplier_name: Acme Supplies Ltd
+                      supplier_tax_id: GB123456789
+                      supplier_address: 1 Example Street, London, EC1A 1AA
+                      invoice_number: INV-1001
+                      invoice_date: '2026-12-01'
+                      due_date: '2026-12-31'
+                      po_number: PO-88213
+                      currency: EUR
+                      line_items:
+                        - description: Office chairs
+                          quantity: '4'
+                          unit_price: '150.00'
+                          amount: '600.00'
+                          tax_rate: null
+                        - description: Desk lamps
+                          quantity: '8'
+                          unit_price: '50.00'
+                          amount: '400.00'
+                          tax_rate: null
+                      subtotal: '1000.00'
+                      tax_amount: '205.00'
+                      discount_amount: null
+                      shipping_amount: null
+                      total: '1205.00'
+                      payment_terms: Net 30
+                      bank_iban: GB82WEST12345698765432
+                      field_confidence: null
+                    reasons: []
+                    attempts: 1
+                    metadata:
+                      model: claude-opus-5-5
+                      prompt_version: '1.0.0'
+                      processed_at: '2026-12-17T10:15:30Z'
+                    usage:
+                      calls: 1
+                      input_tokens: 4000
+                      output_tokens: 500
+                      cache_creation_input_tokens: 0
+                      cache_read_input_tokens: 0
+                      cost_usd: '0.026'
+                needs_review_total_mismatch:
+                  summary: Faulty invoice routed to review (no retry)
+                  value:
+                    outcome: needs_review
+                    source:
+                      file_name: acme-inv-1009.pdf
+                      sha256: 9a8b7c6d5e4f30211203f4e5d6c7b8a99a8b7c6d5e4f30211203f4e5d6c7b8a9
+                      mime_type: application/pdf
+                      size_bytes: 176004
+                      page_count: 1
+                    extraction:
+                      document_type: invoice
+                      supplier_name: Acme Supplies Ltd
+                      invoice_number: INV-1009
+                      invoice_date: '2026-12-02'
+                      po_number: PO-88214
+                      currency: EUR
+                      subtotal: '1000.00'
+                      tax_amount: '205.00'
+                      total: '1250.00'
+                    reasons:
+                      - code: TOTAL_MISMATCH
+                        message: Stated total 1,250.00 ≠ computed 1,205.00 (difference 45.00)
+                        field: total
+                        expected: '1205.00'
+                        actual: '1250.00'
+                        attempt: 1
+                    attempts: 1
+                    metadata:
+                      model: claude-opus-5-5
+                      prompt_version: '1.0.0'
+                      processed_at: '2026-12-17T10:16:02Z'
+                    usage:
+                      calls: 1
+                      input_tokens: 3980
+                      output_tokens: 470
+                      cache_creation_input_tokens: 0
+                      cache_read_input_tokens: 0
+                      cost_usd: '0.02532'
+                needs_review_after_retry:
+                  summary: Schema failure on both attempts
+                  value:
+                    outcome: needs_review
+                    source:
+                      file_name: scan-0007.jpg
+                      sha256: 0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c
+                      mime_type: image/jpeg
+                      size_bytes: 912440
+                      page_count: null
+                    extraction:
+                      supplier_name: Northwind Traders
+                      invoice_number: NW-2290
+                      total: 1,250.00 EUR
+                    reasons:
+                      - code: SCHEMA_INVALID
+                        message: 'total: expected a decimal with at most 2 places, got "1,250.00 EUR"'
+                        field: total
+                        actual: 1,250.00 EUR
+                        attempt: 1
+                      - code: SCHEMA_INVALID
+                        message: 'total: expected a decimal with at most 2 places, got "1,250.00 EUR"'
+                        field: total
+                        actual: 1,250.00 EUR
+                        attempt: 2
+                    attempts: 2
+                    metadata:
+                      model: claude-opus-5-5
+                      prompt_version: '1.0.0'
+                      processed_at: '2026-12-17T10:17:45Z'
+                    usage:
+                      calls: 2
+                      input_tokens: 8600
+                      output_tokens: 980
+                      cache_creation_input_tokens: 0
+                      cache_read_input_tokens: 0
+                      cost_usd: '0.054'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /health:
+    get:
+      operationId: getHealth
+      summary: Report service health and configuration
+      description: |
+        Returns 200 with the configured model ID and prompt version (FR-API-04). Public,
+        so load-balancer health checks need no credentials; it exposes no invoice data
+        and no secrets.
+      tags: [Health]
+      security: []
+      x-requirements: [FR-API-04, NFR-12, NFR-14]
+      x-components: [C-12, C-02]
+      responses:
+        '200':
+          description: The service is running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ok
+                model: claude-opus-5-5
+                prompt_version: '1.0.0'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        Per-client API key issued by the service owner (FR-API-03). Send it only in this
+        header. Missing, unknown or revoked keys get 401 before the upload is processed.
+  schemas:
+    ExtractionResult:
+      description: Result of processing one invoice; the shape depends on `outcome`.
+      oneOf:
+        - $ref: '#/components/schemas/ValidResult'
+        - $ref: '#/components/schemas/NeedsReviewResult'
+      discriminator:
+        propertyName: outcome
+        mapping:
+          valid: '#/components/schemas/ValidResult'
+          needs_review: '#/components/schemas/NeedsReviewResult'
+    ResultBase:
+      type: object
+      description: Fields common to every outcome (FR-API-01, FR-OUT-01).
+      required: [outcome, source, reasons, attempts, metadata, usage]
+      properties:
+        outcome:
+          type: string
+          enum: [valid, needs_review]
+          description: '`valid`: passed schema and all rules. `needs_review`: a human must decide (FR-REV-01).'
+        source:
+          $ref: '#/components/schemas/SourceFile'
+        reasons:
+          type: array
+          description: Why the invoice needs review; empty when `outcome` is `valid`.
+          items:
+            $ref: '#/components/schemas/Reason'
+        attempts:
+          type: integer
+          minimum: 1
+          maximum: 2
+          description: Validation attempts made; 2 when the single schema retry ran (FR-RTY-01). Transport retries are not counted (FR-RTY-04).
+        metadata:
+          $ref: '#/components/schemas/ProcessingMetadata'
+        usage:
+          $ref: '#/components/schemas/UsageSummary'
+    ValidResult:
+      description: The extraction passed schema validation and every business rule.
+      allOf:
+        - $ref: '#/components/schemas/ResultBase'
+        - type: object
+          required: [outcome, extraction]
+          properties:
+            outcome:
+              const: valid
+            extraction:
+              $ref: '#/components/schemas/InvoiceExtraction'
+            reasons:
+              maxItems: 0
+    NeedsReviewResult:
+      description: The invoice needs a human decision; `reasons` explains why (FR-REV-01, FR-REV-02, FR-RTY-03).
+      allOf:
+        - $ref: '#/components/schemas/ResultBase'
+        - type: object
+          required: [outcome, extraction]
+          properties:
+            outcome:
+              const: needs_review
+            extraction:
+              type: [object, 'null']
+              description: |
+                The last extraction as returned by the model, or null if there was none.
+                It may not conform to `InvoiceExtraction` (for example after a schema
+                failure), so clients must not load it without validation.
+            reasons:
+              minItems: 1
+    InvoiceExtraction:
+      type: object
+      x-data-entity: InvoiceExtraction (requirements §7.1)
+      description: |
+        Invoice fields copied exactly as printed (FR-EXT-06, BR-01). Absent optional
+        fields are null, never guessed. Amounts are decimal strings so reconciliation
+        is exact.
+      additionalProperties: false
+      required: [document_type, supplier_name, invoice_number, invoice_date, currency, line_items, subtotal, tax_amount, total]
+      properties:
+        document_type:
+          type: string
+          enum: [invoice, credit_note, receipt, statement, other]
+          description: Only `invoice` can be valid; others are routed to review as NOT_AN_INVOICE (FR-EXT-07).
+        supplier_name:
+          type: string
+          minLength: 1
+        supplier_tax_id:
+          type: [string, 'null']
+        supplier_address:
+          type: [string, 'null']
+        invoice_number:
+          type: string
+          minLength: 1
+        invoice_date:
+          type: string
+          format: date
+          description: ISO 8601 date; not in the future and not older than 365 days (BR-05).
+        due_date:
+          type: [string, 'null']
+          format: date
+          description: On or after `invoice_date` when present (BR-05).
+        po_number:
+          type: [string, 'null']
+          description: Required for a valid invoice and must match the configured pattern, default `^PO-?\d{4,10}$` case-insensitive (BR-04). Null when not printed.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          description: ISO 4217 code.
+        line_items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineItem'
+        subtotal:
+          $ref: '#/components/schemas/Money'
+        tax_amount:
+          $ref: '#/components/schemas/Money'
+        discount_amount:
+          anyOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        shipping_amount:
+          anyOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        total:
+          $ref: '#/components/schemas/Money'
+          description: As printed. Must equal subtotal + tax − discount + shipping within ±0.02 (BR-02, BR-03).
+        payment_terms:
+          type: [string, 'null']
+        bank_iban:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'
+          description: Confidential. Extracted as printed; not verified against supplier master data.
+        field_confidence:
+          type: [object, 'null']
+          description: Per-field confidence for header fields (FR-EXT-08).
+          additionalProperties:
+            type: string
+            enum: [high, medium, low]
+    LineItem:
+      type: object
+      additionalProperties: false
+      required: [description, quantity, unit_price, amount]
+      description: quantity × unit_price must equal amount within ±0.01 (BR-02, BR-03).
+      properties:
+        description:
+          type: string
+        quantity:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: Decimal string.
+        unit_price:
+          $ref: '#/components/schemas/Money'
+        amount:
+          $ref: '#/components/schemas/Money'
+        tax_rate:
+          type: [string, 'null']
+          pattern: '^\d+(\.\d+)?$'
+          description: Percentage as a decimal string, e.g. "20" for 20%.
+    Money:
+      type: string
+      pattern: '^\d+(\.\d{1,2})?$'
+      description: Non-negative decimal amount with at most 2 places, as a string (FR-VAL-01). No currency symbols or thousand separators.
+      examples: ['1205.00']
+    SourceFile:
+      type: object
+      x-data-entity: SourceInvoice (requirements §7.1)
+      required: [file_name, sha256, mime_type, size_bytes]
+      properties:
+        file_name:
+          type: string
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: SHA-256 of the uploaded bytes; the service's identity for the file (FR-ING-05).
+        mime_type:
+          type: string
+          enum: [application/pdf, image/png, image/jpeg]
+          description: Detected from content, not from the file name (FR-ING-02).
+        size_bytes:
+          type: integer
+          minimum: 1
+        page_count:
+          type: [integer, 'null']
+          minimum: 1
+          description: Pages in a PDF; null for images.
+    Reason:
+      type: object
+      x-data-entity: ValidationResult (requirements §7.1)
+      required: [code, message, attempt]
+      properties:
+        code:
+          $ref: '#/components/schemas/ReasonCode'
+        message:
+          type: string
+          description: Human-readable, with expected and actual values where applicable (FR-REV-02).
+        field:
+          type: [string, 'null']
+          description: The field the reason concerns, if any.
+        expected:
+          type: [string, 'null']
+        actual:
+          type: [string, 'null']
+        attempt:
+          type: integer
+          minimum: 1
+          maximum: 2
+          description: Attempt that produced the reason; both attempts are reported after a failed retry (FR-RTY-03).
+    ReasonCode:
+      type: string
+      description: |
+        Reason codes from BR-07. Clients must treat unknown future codes as needing review.
+        `UNSUPPORTED_FILE`, `FILE_TOO_LARGE` and `API_ERROR` are returned as HTTP errors
+        (415, 413, 502) by this API rather than inside a 200 result.
+      enum:
+        - SCHEMA_INVALID
+        - NO_TOOL_CALL
+        - TRUNCATED
+        - REFUSAL
+        - TOTAL_MISMATCH
+        - LINE_MISMATCH
+        - MISSING_PO
+        - INVALID_PO
+        - MISSING_REQUIRED_FIELD
+        - FUTURE_DATE
+        - STALE_DATE
+        - DUE_BEFORE_INVOICE
+        - POSSIBLE_DUPLICATE
+        - NOT_AN_INVOICE
+        - LOW_CONFIDENCE
+        - UNSUPPORTED_FILE
+        - FILE_TOO_LARGE
+        - API_ERROR
+    ProcessingMetadata:
+      type: object
+      required: [model, prompt_version, processed_at]
+      properties:
+        model:
+          type: string
+          description: Claude model ID used, from configuration (FR-EXT-09).
+        prompt_version:
+          type: string
+          description: Version of the system prompt and tool schema (NFR-14).
+        processed_at:
+          type: string
+          format: date-time
+          description: UTC timestamp (FR-OUT-01).
+    UsageSummary:
+      type: object
+      x-data-entity: UsageRecord, summed per invoice (requirements §7.1)
+      description: Token usage and cost for all model calls made for this invoice, including the retry (FR-COST-01, FR-COST-02).
+      required: [calls, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd]
+      properties:
+        calls:
+          type: integer
+          minimum: 0
+        input_tokens:
+          type: integer
+          minimum: 0
+        output_tokens:
+          type: integer
+          minimum: 0
+        cache_creation_input_tokens:
+          type: integer
+          minimum: 0
+        cache_read_input_tokens:
+          type: integer
+          minimum: 0
+        cost_usd:
+          type: string
+          pattern: '^\d+(\.\d+)?$'
+          description: Cost in US dollars as a decimal string, computed from the configured price table.
+    HealthStatus:
+      type: object
+      required: [status, model, prompt_version]
+      properties:
+        status:
+          type: string
+          const: ok
+        model:
+          type: string
+          description: Configured Claude model ID.
+        prompt_version:
+          type: string
+          description: Configured prompt and tool-schema version.
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with a machine-readable `code`.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+          description: Identifies the problem type.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Explanation of this occurrence; never contains invoice content or secrets.
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          enum: [UNAUTHORIZED, FILE_TOO_LARGE, UNSUPPORTED_FILE, INVALID_REQUEST, API_ERROR, INTERNAL_ERROR]
+        errors:
+          type: array
+          description: Field-level problems for 422 responses.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+  responses:
+    Unauthorized:
+      description: Missing, unknown or revoked API key (FR-API-03). No processing or model call was made.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: A valid X-API-Key header is required.
+            code: UNAUTHORIZED
+    PayloadTooLarge:
+      description: The file is over the size limit or has too many pages (FR-ING-03, FR-API-02).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/file-too-large
+            title: File too large
+            status: 413
+            detail: The file is 45.2 MB; the limit is 30 MB.
+            code: FILE_TOO_LARGE
+    UnsupportedMediaType:
+      description: The file is not a PDF, PNG or JPEG by content, or is corrupt (FR-ING-02, FR-API-02).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/unsupported-file
+            title: Unsupported file
+            status: 415
+            detail: The uploaded file is a ZIP archive, not a PDF, PNG or JPEG.
+            code: UNSUPPORTED_FILE
+    UnprocessableContent:
+      description: The request is malformed, e.g. no `file` part or more than one file (FR-API-02).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/invalid-request
+            title: Invalid request
+            status: 422
+            detail: The request must contain exactly one file in the `file` part.
+            code: INVALID_REQUEST
+            errors:
+              - field: file
+                message: Field required
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            detail: An unexpected error occurred. Quote the instance ID when reporting it.
+            instance: /requests/8f14e45f
+            code: INTERNAL_ERROR
+    BadGateway:
+      description: The upstream model call failed after the service's retries (FR-RTY-04, FR-API-02). The request can be retried later.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: /problems/upstream-error
+            title: Upstream model unavailable
+            status: 502
+            detail: The extraction model did not respond successfully after 2 retries.
+            code: API_ERROR
+x-source-documents:
+  requirements: ../invoice-extraction-service-requirements.md (version 0.1, 2026-12-17)
+  hlsa: ../hlsa/invoice-extraction-service-hlsa.md (version 0.1, 2026-12-17)

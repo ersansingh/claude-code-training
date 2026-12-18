@@ -1,0 +1,21 @@
+# Implements: SC-25, SC-39
+# Review routing. Branch protection on main requires a code-owner review, so these paths cannot
+# change (and therefore cannot deploy) without the named team. Teams are placeholders: replace
+# "ersansingh" with the organisation and create the teams before enabling "require code owner review".
+*                                   @ersansingh
+
+# Delivery and infrastructure
+/.github/                           @ersansingh/platform
+/deploy/                            @ersansingh/platform
+/deploy/argocd/                     @ersansingh/platform-admins
+/deploy/pre-prod/                   @ersansingh/release-managers @ersansingh/platform
+/deploy/prod/                       @ersansingh/release-managers @ersansingh/platform
+/build-logic/                       @ersansingh/platform
+
+# Finance rules and prompts need a second, domain approver (SC-25)
+/apps/invoice-extraction-service/src/invoice_extraction_service/prompts/   @ersansingh/finance-owners
+/apps/invoice-extraction-service/src/invoice_extraction_service/config.py  @ersansingh/finance-owners
+
+# Security-relevant shared code
+/libs/common-api/                   @ersansingh/security
+/docs/use-cases/*/security/         @ersansingh/security

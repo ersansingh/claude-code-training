@@ -1,0 +1,1506 @@
+{
+  "file": "invoice-extraction-service-security-architecture",
+  "diagrams": [
+    {
+      "name": "zones",
+      "title": "S-01 Trust zones",
+      "direction": "LR",
+      "groups": [
+        {
+          "id": "work",
+          "label": "Z-07 Workforce (corporate identities)"
+        },
+        {
+          "id": "untr",
+          "label": "Z-01 Untrusted content and callers",
+          "zone": "untrusted"
+        },
+        {
+          "id": "mgmt",
+          "label": "Z-06 Management",
+          "zone": "mgmt"
+        },
+        {
+          "id": "edge",
+          "label": "Z-03 Edge (Phase 3)",
+          "zone": "edge"
+        },
+        {
+          "id": "app",
+          "label": "Z-04 Application: Python process (workstation in MVP, EKS pods in Phase 3)",
+          "zone": "app"
+        },
+        {
+          "id": "data",
+          "label": "Z-05 Restricted data",
+          "zone": "data"
+        },
+        {
+          "id": "tp",
+          "label": "Z-02 Third party: Anthropic",
+          "zone": "third-party"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "eng",
+          "label": "FDE engineer",
+          "type": "person",
+          "layer": 0,
+          "order": 0,
+          "group": "work"
+        },
+        {
+          "id": "clerk",
+          "label": "AP clerk",
+          "type": "person",
+          "layer": 0,
+          "order": 1,
+          "group": "work"
+        },
+        {
+          "id": "fin",
+          "label": "Finance manager",
+          "type": "person",
+          "layer": 0,
+          "order": 2,
+          "group": "work"
+        },
+        {
+          "id": "sup",
+          "label": "Supplier invoice files (AS-01)",
+          "type": "external",
+          "layer": 0,
+          "order": 3.5,
+          "group": "untr"
+        },
+        {
+          "id": "client",
+          "label": "Integration client",
+          "type": "external",
+          "layer": 0,
+          "order": 4.5,
+          "group": "untr"
+        },
+        {
+          "id": "repo",
+          "label": "Repo + CI: config, prompts (AS-05, AS-06)",
+          "type": "security",
+          "layer": 1,
+          "order": 0,
+          "group": "mgmt"
+        },
+        {
+          "id": "sm",
+          "label": "Secrets Manager + KMS (AS-03, AS-04)",
+          "type": "security",
+          "layer": 1,
+          "order": 1,
+          "group": "mgmt"
+        },
+        {
+          "id": "cw",
+          "label": "CloudWatch + CloudTrail",
+          "type": "security",
+          "layer": 1,
+          "order": 2,
+          "group": "mgmt"
+        },
+        {
+          "id": "alb",
+          "label": "Internal ALB",
+          "type": "network",
+          "layer": 1,
+          "order": 4.5,
+          "group": "edge"
+        },
+        {
+          "id": "c01",
+          "label": "C-01 CLI",
+          "type": "app",
+          "layer": 2,
+          "order": 0,
+          "group": "app"
+        },
+        {
+          "id": "c14",
+          "label": "C-14 Evaluation harness",
+          "type": "app",
+          "layer": 2,
+          "order": 1,
+          "group": "app"
+        },
+        {
+          "id": "c02",
+          "label": "C-02 Config loader",
+          "type": "service",
+          "layer": 2,
+          "order": 2,
+          "group": "app"
+        },
+        {
+          "id": "c13",
+          "label": "C-13 Batch runner",
+          "type": "service",
+          "layer": 2,
+          "order": 3.5,
+          "group": "app"
+        },
+        {
+          "id": "c12",
+          "label": "C-12 HTTP API",
+          "type": "app",
+          "layer": 2,
+          "order": 4.5,
+          "group": "app"
+        },
+        {
+          "id": "c04",
+          "label": "C-04 Run orchestrator",
+          "type": "service",
+          "layer": 3,
+          "order": 0,
+          "group": "app"
+        },
+        {
+          "id": "c03",
+          "label": "C-03 Ingestion guard",
+          "type": "service",
+          "layer": 3,
+          "order": 1,
+          "group": "app"
+        },
+        {
+          "id": "c06",
+          "label": "C-06 Prompt and schema registry",
+          "type": "service",
+          "layer": 3,
+          "order": 2,
+          "group": "app"
+        },
+        {
+          "id": "c05",
+          "label": "C-05 Extraction client",
+          "type": "ai",
+          "layer": 3,
+          "order": 3,
+          "group": "app"
+        },
+        {
+          "id": "c08",
+          "label": "C-08 Retry controller",
+          "type": "service",
+          "layer": 3,
+          "order": 4,
+          "group": "app"
+        },
+        {
+          "id": "c07",
+          "label": "C-07 Validation engine",
+          "type": "service",
+          "layer": 4,
+          "order": 0,
+          "group": "app"
+        },
+        {
+          "id": "c09",
+          "label": "C-09 Outcome router",
+          "type": "service",
+          "layer": 4,
+          "order": 1,
+          "group": "app"
+        },
+        {
+          "id": "c10",
+          "label": "C-10 Usage and cost ledger",
+          "type": "service",
+          "layer": 4,
+          "order": 2,
+          "group": "app"
+        },
+        {
+          "id": "c15",
+          "label": "C-15 Structured logger",
+          "type": "service",
+          "layer": 4,
+          "order": 3,
+          "group": "app"
+        },
+        {
+          "id": "c11",
+          "label": "C-11 File / object store (AS-01, AS-02, AS-07)",
+          "type": "datastore",
+          "layer": 5,
+          "order": 1,
+          "group": "data"
+        },
+        {
+          "id": "c16",
+          "label": "C-16 Results index DB (AS-09)",
+          "type": "datastore",
+          "layer": 5,
+          "order": 2.5,
+          "group": "data"
+        },
+        {
+          "id": "msgs",
+          "label": "Messages API",
+          "type": "external",
+          "layer": 6,
+          "order": 1,
+          "group": "tp"
+        },
+        {
+          "id": "batches",
+          "label": "Message Batches API",
+          "type": "external",
+          "layer": 6,
+          "order": 2,
+          "group": "tp"
+        },
+        {
+          "id": "count",
+          "label": "count_tokens",
+          "type": "external",
+          "layer": 6,
+          "order": 3,
+          "group": "tp"
+        }
+      ],
+      "edges": [
+        {
+          "from": "eng",
+          "to": "c01",
+          "label": "TB-05"
+        },
+        {
+          "from": "clerk",
+          "to": "c11",
+          "label": "TB-05",
+          "dashed": true
+        },
+        {
+          "from": "client",
+          "to": "alb",
+          "label": "TB-03"
+        },
+        {
+          "from": "alb",
+          "to": "c12",
+          "label": "TB-03"
+        },
+        {
+          "from": "sup",
+          "to": "c11",
+          "label": "TB-01"
+        },
+        {
+          "from": "c05",
+          "to": "msgs",
+          "label": "TB-02"
+        },
+        {
+          "from": "c13",
+          "to": "batches",
+          "label": "TB-02"
+        },
+        {
+          "from": "c10",
+          "to": "count",
+          "label": "TB-02",
+          "dashed": true
+        }
+      ],
+      "legend": [
+        "Red: untrusted; orange: third party; yellow: edge; blue: application; purple: restricted data; grey: management",
+        "MVP and Phase 2: Z-04 and Z-05 are one workstation, separated only by OS permissions",
+        "Arrow labels name the trust boundary crossed; flows are detailed on S-02"
+      ]
+    },
+    {
+      "name": "dfd",
+      "title": "S-02 Data flows (DFD)",
+      "dfd": true,
+      "direction": "LR",
+      "groups": [
+        {
+          "id": "work",
+          "label": "Z-07 Workforce"
+        },
+        {
+          "id": "untr",
+          "label": "Z-01 Untrusted",
+          "zone": "untrusted"
+        },
+        {
+          "id": "mgmt",
+          "label": "Z-06 Management",
+          "zone": "mgmt"
+        },
+        {
+          "id": "edge",
+          "label": "Z-03 Edge (Phase 3)",
+          "zone": "edge"
+        },
+        {
+          "id": "app",
+          "label": "Z-04 Application",
+          "zone": "app"
+        },
+        {
+          "id": "data",
+          "label": "Z-05 Restricted data",
+          "zone": "data"
+        },
+        {
+          "id": "tp",
+          "label": "Z-02 Third party",
+          "zone": "third-party"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "eng",
+          "label": "FDE engineer",
+          "type": "person",
+          "layer": 0,
+          "order": 0,
+          "group": "work"
+        },
+        {
+          "id": "clerk",
+          "label": "AP clerk",
+          "type": "person",
+          "layer": 0,
+          "order": 1,
+          "group": "work"
+        },
+        {
+          "id": "fin",
+          "label": "Finance manager",
+          "type": "person",
+          "layer": 0,
+          "order": 2,
+          "group": "work"
+        },
+        {
+          "id": "sup",
+          "label": "Supplier invoice source",
+          "type": "external",
+          "layer": 0,
+          "order": 3.5,
+          "group": "untr"
+        },
+        {
+          "id": "client",
+          "label": "Integration client",
+          "type": "external",
+          "layer": 0,
+          "order": 4.5,
+          "group": "untr"
+        },
+        {
+          "id": "cfg",
+          "label": "Config + prompt files",
+          "type": "datastore",
+          "tech": "Integrity-critical",
+          "layer": 1,
+          "order": 0,
+          "group": "mgmt"
+        },
+        {
+          "id": "sec",
+          "label": "Secret store",
+          "type": "security",
+          "tech": "env var (MVP), Secrets Manager (Phase 3)",
+          "layer": 1,
+          "order": 1,
+          "group": "mgmt"
+        },
+        {
+          "id": "logs",
+          "label": "Log sink",
+          "type": "datastore",
+          "tech": "stderr (MVP), CloudWatch (Phase 3)",
+          "layer": 1,
+          "order": 2,
+          "group": "mgmt"
+        },
+        {
+          "id": "alb",
+          "label": "Internal ALB",
+          "type": "network",
+          "layer": 1,
+          "order": 4.5,
+          "group": "edge"
+        },
+        {
+          "id": "c01",
+          "label": "C-01 CLI",
+          "type": "app",
+          "layer": 2,
+          "order": 0,
+          "group": "app"
+        },
+        {
+          "id": "c02",
+          "label": "C-02 Config loader",
+          "type": "service",
+          "layer": 2,
+          "order": 1,
+          "group": "app"
+        },
+        {
+          "id": "pipe",
+          "label": "Extraction pipeline C-03..C-10, C-15",
+          "type": "ai",
+          "layer": 2,
+          "order": 2,
+          "group": "app"
+        },
+        {
+          "id": "c13",
+          "label": "C-13 Batch runner",
+          "type": "service",
+          "layer": 2,
+          "order": 3.5,
+          "group": "app"
+        },
+        {
+          "id": "c12",
+          "label": "C-12 HTTP API",
+          "type": "app",
+          "layer": 2,
+          "order": 4.5,
+          "group": "app"
+        },
+        {
+          "id": "c11",
+          "label": "C-11 File / object store",
+          "type": "datastore",
+          "tech": "Confidential",
+          "layer": 3,
+          "order": 2,
+          "group": "data"
+        },
+        {
+          "id": "c16",
+          "label": "C-16 Results index DB",
+          "type": "datastore",
+          "tech": "Confidential",
+          "layer": 3,
+          "order": 3.5,
+          "group": "data"
+        },
+        {
+          "id": "msgs",
+          "label": "Claude Messages API + count_tokens",
+          "type": "external",
+          "layer": 4,
+          "order": 2,
+          "group": "tp"
+        },
+        {
+          "id": "batches",
+          "label": "Claude Message Batches API",
+          "type": "external",
+          "layer": 4,
+          "order": 3.5,
+          "group": "tp"
+        }
+      ],
+      "edges": [
+        {
+          "from": "sup",
+          "to": "c11",
+          "label": "F-01 file drop: invoice PDF / image [Confidential, untrusted content]"
+        },
+        {
+          "from": "c11",
+          "to": "pipe",
+          "label": "F-02 read invoice bytes [Confidential, untrusted]"
+        },
+        {
+          "from": "pipe",
+          "to": "msgs",
+          "label": "F-03 HTTPS: invoice + prompt + tool schema, x-api-key [Confidential]"
+        },
+        {
+          "from": "msgs",
+          "to": "pipe",
+          "label": "F-04 HTTPS: tool_use output + usage [untrusted model output]"
+        },
+        {
+          "from": "c13",
+          "to": "batches",
+          "label": "F-05 HTTPS: batch requests and results by custom_id [Confidential]",
+          "both": true
+        },
+        {
+          "from": "client",
+          "to": "alb",
+          "label": "F-06 HTTPS: invoice upload + X-API-Key / extraction JSON [Confidential]",
+          "both": true
+        },
+        {
+          "from": "alb",
+          "to": "c12",
+          "label": "F-07 HTTP in VPC: forwarded request [Confidential]"
+        },
+        {
+          "from": "pipe",
+          "to": "c11",
+          "label": "F-08 outcome JSON, index.csv, usage JSONL, manifest [Confidential]"
+        },
+        {
+          "from": "pipe",
+          "to": "c16",
+          "label": "F-09 TLS: results index, duplicate keys [Confidential]",
+          "dashed": true
+        },
+        {
+          "from": "clerk",
+          "to": "c11",
+          "label": "F-10 read needs_review/ and index.csv [Confidential]"
+        },
+        {
+          "from": "eng",
+          "to": "c01",
+          "label": "F-11 OS login: run CLI with flags [Internal]"
+        },
+        {
+          "from": "fin",
+          "to": "cfg",
+          "label": "F-12 reviewed change: tolerances, PO pattern, prices [Integrity-critical]"
+        },
+        {
+          "from": "cfg",
+          "to": "c02",
+          "label": "F-13 load config + prompt version [Integrity-critical]"
+        },
+        {
+          "from": "sec",
+          "to": "pipe",
+          "label": "F-14 Anthropic API key [Secret]"
+        },
+        {
+          "from": "sec",
+          "to": "c12",
+          "label": "F-15 client key hashes [Secret]"
+        },
+        {
+          "from": "pipe",
+          "to": "logs",
+          "label": "F-16 structured logs, no invoice content [Internal]"
+        },
+        {
+          "from": "c01",
+          "to": "pipe",
+          "label": "run"
+        },
+        {
+          "from": "c02",
+          "to": "pipe",
+          "label": "config snapshot"
+        },
+        {
+          "from": "c12",
+          "to": "pipe",
+          "label": "process one file"
+        },
+        {
+          "from": "c13",
+          "to": "pipe",
+          "label": "validate and route"
+        }
+      ],
+      "legend": [
+        "F-nn: flow crossing a trust boundary, analysed in the threat model (section 10)",
+        "[brackets]: classification of the data on the flow",
+        "Dashed: Phase 3 only"
+      ]
+    },
+    {
+      "name": "identity",
+      "title": "S-03 Identity and access",
+      "kind": "sequence",
+      "participants": [
+        {
+          "id": "client",
+          "label": "Integration client",
+          "type": "external"
+        },
+        {
+          "id": "alb",
+          "label": "Internal ALB",
+          "type": "network"
+        },
+        {
+          "id": "c12",
+          "label": "C-12 HTTP API",
+          "type": "app"
+        },
+        {
+          "id": "sm",
+          "label": "Secrets Manager",
+          "type": "security"
+        },
+        {
+          "id": "c05",
+          "label": "C-05 Extraction client",
+          "type": "ai"
+        },
+        {
+          "id": "api",
+          "label": "Claude Messages API",
+          "type": "external"
+        }
+      ],
+      "messages": [
+        {
+          "from": "c12",
+          "to": "sm",
+          "label": "at start: load client key hashes (EKS Pod Identity)",
+          "note": "MVP: the operator's OS login is the only identity; Anthropic key from the env var"
+        },
+        {
+          "from": "c05",
+          "to": "sm",
+          "label": "at start: load Anthropic API key (EKS Pod Identity)"
+        },
+        {
+          "from": "client",
+          "to": "alb",
+          "label": "POST /v1/invoices/extract + X-API-Key (TLS)"
+        },
+        {
+          "from": "alb",
+          "to": "c12",
+          "label": "forward (corporate CIDR only)"
+        },
+        {
+          "from": "c12",
+          "to": "c12",
+          "label": "hash key, constant-time compare, per-client rate limit (SC-14, SC-16)"
+        },
+        {
+          "from": "c12",
+          "to": "client",
+          "label": "401, body not read, no model call",
+          "reply": true,
+          "alt": "alt: key missing, unknown or revoked",
+          "alt_end": true
+        },
+        {
+          "from": "c12",
+          "to": "c05",
+          "label": "process(file), client_id recorded for audit"
+        },
+        {
+          "from": "c05",
+          "to": "api",
+          "label": "POST /v1/messages, x-api-key (TLS)"
+        },
+        {
+          "from": "api",
+          "to": "c05",
+          "label": "tool_use + usage",
+          "reply": true
+        },
+        {
+          "from": "c12",
+          "to": "client",
+          "label": "200 outcome JSON",
+          "reply": true
+        },
+        {
+          "from": "api",
+          "to": "c05",
+          "label": "401 / 403 from Anthropic",
+          "reply": true,
+          "alt": "alt: Anthropic key revoked or invalid"
+        },
+        {
+          "from": "c12",
+          "to": "client",
+          "label": "502; alert raised (SC-34); key rotation runbook (SC-32)",
+          "reply": true,
+          "alt_end": true
+        }
+      ]
+    },
+    {
+      "name": "secrets",
+      "title": "S-04 Secrets and keys",
+      "direction": "LR",
+      "groups": [
+        {
+          "id": "ws",
+          "label": "Z-04 Workstation process (MVP, Phase 2)",
+          "zone": "app"
+        },
+        {
+          "id": "mgmt",
+          "label": "Z-06 Management (AWS, Phase 3)",
+          "zone": "mgmt"
+        },
+        {
+          "id": "app",
+          "label": "Z-04 Application pods on EKS (Phase 3)",
+          "zone": "app"
+        },
+        {
+          "id": "data",
+          "label": "Z-05 Restricted data (Phase 3)",
+          "zone": "data"
+        },
+        {
+          "id": "tp",
+          "label": "Z-02 Anthropic",
+          "zone": "third-party"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "env",
+          "label": "ANTHROPIC_API_KEY env var",
+          "type": "security",
+          "tech": "never a CLI argument, config or log",
+          "layer": 0,
+          "order": 0,
+          "group": "ws"
+        },
+        {
+          "id": "proc",
+          "label": "C-05 / C-10 in CLI process",
+          "type": "ai",
+          "layer": 1,
+          "order": 0,
+          "group": "ws"
+        },
+        {
+          "id": "sm",
+          "label": "Secrets Manager: Anthropic key, client key hashes",
+          "type": "security",
+          "tech": "rotation 90 days",
+          "layer": 0,
+          "order": 2,
+          "group": "mgmt"
+        },
+        {
+          "id": "kms",
+          "label": "KMS customer-managed key",
+          "type": "security",
+          "layer": 0,
+          "order": 3,
+          "group": "mgmt"
+        },
+        {
+          "id": "scan",
+          "label": "CI secret scanning, .env git-ignored",
+          "type": "security",
+          "layer": 0,
+          "order": 4,
+          "group": "mgmt"
+        },
+        {
+          "id": "apitask",
+          "label": "C-12 API pod",
+          "type": "app",
+          "layer": 1,
+          "order": 2,
+          "group": "app"
+        },
+        {
+          "id": "batch",
+          "label": "C-13 / C-05 batch CronJob pod",
+          "type": "ai",
+          "layer": 1,
+          "order": 3,
+          "group": "app"
+        },
+        {
+          "id": "s3",
+          "label": "S3 (SSE-KMS)",
+          "type": "datastore",
+          "layer": 2,
+          "order": 2,
+          "group": "data"
+        },
+        {
+          "id": "rds",
+          "label": "RDS (encrypted storage)",
+          "type": "datastore",
+          "layer": 2,
+          "order": 3,
+          "group": "data"
+        },
+        {
+          "id": "console",
+          "label": "Anthropic Console: one key per environment, spend limit",
+          "type": "external",
+          "layer": 3,
+          "order": 0.5,
+          "group": "tp"
+        },
+        {
+          "id": "api",
+          "label": "Claude API",
+          "type": "external",
+          "layer": 3,
+          "order": 2,
+          "group": "tp"
+        }
+      ],
+      "edges": [
+        {
+          "from": "env",
+          "to": "proc",
+          "label": "read once at start"
+        },
+        {
+          "from": "proc",
+          "to": "api",
+          "label": "x-api-key over TLS"
+        },
+        {
+          "from": "sm",
+          "to": "apitask",
+          "label": "GetSecretValue (EKS Pod Identity)"
+        },
+        {
+          "from": "sm",
+          "to": "batch",
+          "label": "GetSecretValue (EKS Pod Identity)"
+        },
+        {
+          "from": "kms",
+          "to": "sm",
+          "label": "encrypts",
+          "dashed": true
+        },
+        {
+          "from": "kms",
+          "to": "s3",
+          "label": "SSE-KMS",
+          "dashed": true
+        },
+        {
+          "from": "kms",
+          "to": "rds",
+          "label": "storage encryption",
+          "dashed": true
+        },
+        {
+          "from": "batch",
+          "to": "api",
+          "label": "x-api-key over TLS"
+        },
+        {
+          "from": "console",
+          "to": "sm",
+          "label": "key issued, stored by admin",
+          "dashed": true
+        }
+      ],
+      "legend": [
+        "Only C-05, C-10 and C-13 ever hold the Anthropic key; C-12 holds only hashes of client keys",
+        "Revocation: disable in Anthropic Console, rotate in Secrets Manager, restart tasks (SC-32)"
+      ]
+    },
+    {
+      "name": "network",
+      "title": "S-05 Network and deployment security",
+      "direction": "LR",
+      "groups": [
+        {
+          "id": "corp",
+          "label": "Z-01 Corporate network (untrusted until authenticated)",
+          "zone": "untrusted"
+        },
+        {
+          "id": "ws",
+          "label": "Z-04 Engineer workstation (MVP, Phase 2)",
+          "zone": "app"
+        },
+        {
+          "id": "aws",
+          "label": "AWS account, pilot region (Phase 3)"
+        },
+        {
+          "id": "edgein",
+          "label": "Z-03 Edge",
+          "zone": "edge",
+          "parent": "aws"
+        },
+        {
+          "id": "mgmt",
+          "label": "Z-06 Management",
+          "zone": "mgmt",
+          "parent": "aws"
+        },
+        {
+          "id": "app",
+          "label": "Z-04 EKS cluster: private app subnets (2 AZs)",
+          "zone": "app",
+          "parent": "aws"
+        },
+        {
+          "id": "data",
+          "label": "Z-05 Data subnets",
+          "zone": "data",
+          "parent": "aws"
+        },
+        {
+          "id": "egress",
+          "label": "Z-03 Egress",
+          "zone": "edge",
+          "parent": "aws"
+        },
+        {
+          "id": "tp",
+          "label": "Z-02 Third party",
+          "zone": "third-party"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "client",
+          "label": "Integration client",
+          "type": "external",
+          "layer": 0,
+          "order": 0,
+          "group": "corp"
+        },
+        {
+          "id": "wsproc",
+          "label": "CLI / Uvicorn on localhost",
+          "type": "service",
+          "tech": "full-disk encryption, host firewall",
+          "layer": 0,
+          "order": 2.5,
+          "group": "ws"
+        },
+        {
+          "id": "alb",
+          "label": "Internal ALB, TLS 1.2+",
+          "type": "network",
+          "tech": "SG: corporate CIDR, 443",
+          "layer": 1,
+          "order": 0,
+          "group": "edgein"
+        },
+        {
+          "id": "sm",
+          "label": "Secrets Manager, KMS (VPC endpoints)",
+          "type": "security",
+          "layer": 1,
+          "order": 2,
+          "group": "mgmt"
+        },
+        {
+          "id": "cw",
+          "label": "CloudWatch, CloudTrail",
+          "type": "security",
+          "layer": 1,
+          "order": 3,
+          "group": "mgmt"
+        },
+        {
+          "id": "apitask",
+          "label": "EKS pod: C-12 API",
+          "type": "service",
+          "tech": "NetworkPolicy + SG for pods: from ALB only, 8000",
+          "layer": 2,
+          "order": 0,
+          "group": "app"
+        },
+        {
+          "id": "batch",
+          "label": "EKS CronJob pod: C-13 batch",
+          "type": "service",
+          "tech": "NetworkPolicy: no inbound",
+          "layer": 2,
+          "order": 1,
+          "group": "app"
+        },
+        {
+          "id": "rds",
+          "label": "RDS PostgreSQL",
+          "type": "datastore",
+          "tech": "SG: from app pods only, TLS",
+          "layer": 3,
+          "order": 0,
+          "group": "data"
+        },
+        {
+          "id": "s3",
+          "label": "S3 via gateway endpoint",
+          "type": "datastore",
+          "tech": "bucket policy: endpoint + roles only",
+          "layer": 3,
+          "order": 1,
+          "group": "data"
+        },
+        {
+          "id": "nfw",
+          "label": "Network Firewall: allow api.anthropic.com:443",
+          "type": "security",
+          "layer": 4,
+          "order": 0,
+          "group": "egress"
+        },
+        {
+          "id": "nat",
+          "label": "NAT gateway",
+          "type": "network",
+          "layer": 4,
+          "order": 1,
+          "group": "egress"
+        },
+        {
+          "id": "anth",
+          "label": "api.anthropic.com",
+          "type": "external",
+          "layer": 5,
+          "order": 0.5,
+          "group": "tp"
+        },
+        {
+          "id": "argocd",
+          "label": "Argo CD (GitOps) + private EKS API",
+          "type": "security",
+          "tech": "SSO access entries; CI has no cluster credentials",
+          "layer": 1,
+          "order": 4,
+          "group": "mgmt"
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "alb",
+          "label": "HTTPS 443"
+        },
+        {
+          "from": "alb",
+          "to": "apitask",
+          "label": "HTTP 8000"
+        },
+        {
+          "from": "apitask",
+          "to": "rds",
+          "label": "5432 TLS"
+        },
+        {
+          "from": "batch",
+          "to": "rds",
+          "label": "5432 TLS"
+        },
+        {
+          "from": "apitask",
+          "to": "s3",
+          "label": "HTTPS"
+        },
+        {
+          "from": "batch",
+          "to": "s3",
+          "label": "HTTPS"
+        },
+        {
+          "from": "apitask",
+          "to": "nfw",
+          "label": "egress"
+        },
+        {
+          "from": "batch",
+          "to": "nfw",
+          "label": "egress"
+        },
+        {
+          "from": "nfw",
+          "to": "nat",
+          "label": "allowed"
+        },
+        {
+          "from": "nat",
+          "to": "anth",
+          "label": "HTTPS 443"
+        },
+        {
+          "from": "wsproc",
+          "to": "anth",
+          "label": "HTTPS 443, key from env var"
+        },
+        {
+          "from": "apitask",
+          "to": "sm",
+          "label": "VPC endpoint",
+          "dashed": true
+        },
+        {
+          "from": "apitask",
+          "to": "cw",
+          "label": "logs, metrics",
+          "dashed": true
+        },
+        {
+          "from": "argocd",
+          "to": "apitask",
+          "label": "sync reviewed Helm release",
+          "dashed": true
+        }
+      ],
+      "legend": [
+        "No public ingress: the ALB is internal; no path from the internet to any pod or node",
+        "All egress except AWS endpoints is allow-listed to the Anthropic API (SC-28)",
+        "Workloads change only when Argo CD syncs reviewed Git; pods run under Pod Security restricted with default-deny NetworkPolicies (SC-38, SC-39)"
+      ]
+    },
+    {
+      "name": "threats",
+      "title": "S-06 Threats and controls",
+      "direction": "LR",
+      "nodes": [
+        {
+          "id": "sc04",
+          "label": "SC-04 Strict tool; output only from tool_use",
+          "type": "control",
+          "layer": 0,
+          "order": 0
+        },
+        {
+          "id": "sc05",
+          "label": "SC-05 Deterministic validation decides routing",
+          "type": "control",
+          "layer": 0,
+          "order": 1
+        },
+        {
+          "id": "sc08",
+          "label": "SC-08 Key only from env / Secrets Manager",
+          "type": "control",
+          "layer": 0,
+          "order": 2
+        },
+        {
+          "id": "sc11",
+          "label": "SC-11 Spend limit, key per environment, rotation",
+          "type": "control",
+          "layer": 0,
+          "order": 3
+        },
+        {
+          "id": "sc37",
+          "label": "SC-37 Valid means extracted, not approved for payment",
+          "type": "control",
+          "layer": 0,
+          "order": 4
+        },
+        {
+          "id": "sc19",
+          "label": "SC-19 Output access restricted by role",
+          "type": "control",
+          "layer": 0,
+          "order": 5
+        },
+        {
+          "id": "sc25",
+          "label": "SC-25 Reviewed config, bounds, hash in manifest",
+          "type": "control",
+          "layer": 0,
+          "order": 6
+        },
+        {
+          "id": "sc13",
+          "label": "SC-13 Bounded tokens, retries, concurrency",
+          "type": "control",
+          "layer": 0,
+          "order": 7
+        },
+        {
+          "id": "sc14",
+          "label": "SC-14 Per-client hashed API keys",
+          "type": "control",
+          "layer": 0,
+          "order": 8
+        },
+        {
+          "id": "t02",
+          "label": "T-02 Prompt injection in invoice text",
+          "type": "threat",
+          "layer": 1,
+          "order": 0.5
+        },
+        {
+          "id": "t05",
+          "label": "T-05 Anthropic API key leaked",
+          "type": "threat",
+          "layer": 1,
+          "order": 2.5
+        },
+        {
+          "id": "t03",
+          "label": "T-03 Consistent fraudulent invoice (bank details)",
+          "type": "threat",
+          "layer": 1,
+          "order": 4
+        },
+        {
+          "id": "t12",
+          "label": "T-12 Bank data in outputs read by others",
+          "type": "threat",
+          "layer": 1,
+          "order": 5
+        },
+        {
+          "id": "t18",
+          "label": "T-18 Tolerances or PO pattern tampered",
+          "type": "threat",
+          "layer": 1,
+          "order": 6
+        },
+        {
+          "id": "t23",
+          "label": "T-23 Unbounded consumption",
+          "type": "threat",
+          "layer": 1,
+          "order": 7
+        },
+        {
+          "id": "t09",
+          "label": "T-09 Caller without valid key",
+          "type": "threat",
+          "layer": 1,
+          "order": 8
+        },
+        {
+          "id": "c05",
+          "label": "C-05 Extraction client",
+          "type": "ai",
+          "layer": 2,
+          "order": 1.5
+        },
+        {
+          "id": "c07",
+          "label": "C-07 Validation engine",
+          "type": "service",
+          "layer": 2,
+          "order": 4
+        },
+        {
+          "id": "c11",
+          "label": "C-11 File / object store",
+          "type": "datastore",
+          "layer": 2,
+          "order": 5
+        },
+        {
+          "id": "c02",
+          "label": "C-02 Config loader",
+          "type": "service",
+          "layer": 2,
+          "order": 6
+        },
+        {
+          "id": "c04",
+          "label": "C-04 Run orchestrator",
+          "type": "service",
+          "layer": 2,
+          "order": 7
+        },
+        {
+          "id": "c12",
+          "label": "C-12 HTTP API",
+          "type": "app",
+          "layer": 2,
+          "order": 8
+        }
+      ],
+      "edges": [
+        {
+          "from": "sc04",
+          "to": "t02",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "sc05",
+          "to": "t02",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "sc08",
+          "to": "t05",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "sc11",
+          "to": "t05",
+          "label": "limits impact",
+          "dashed": true
+        },
+        {
+          "from": "sc37",
+          "to": "t03",
+          "label": "partial (RR-01)",
+          "dashed": true
+        },
+        {
+          "from": "sc19",
+          "to": "t12",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "sc25",
+          "to": "t18",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "sc13",
+          "to": "t23",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "sc14",
+          "to": "t09",
+          "label": "mitigates",
+          "dashed": true
+        },
+        {
+          "from": "t02",
+          "to": "c05",
+          "label": "targets"
+        },
+        {
+          "from": "t05",
+          "to": "c05",
+          "label": "targets"
+        },
+        {
+          "from": "t03",
+          "to": "c07",
+          "label": "bypasses"
+        },
+        {
+          "from": "t12",
+          "to": "c11",
+          "label": "targets"
+        },
+        {
+          "from": "t18",
+          "to": "c02",
+          "label": "targets"
+        },
+        {
+          "from": "t23",
+          "to": "c04",
+          "label": "targets"
+        },
+        {
+          "from": "t09",
+          "to": "c12",
+          "label": "targets"
+        }
+      ],
+      "legend": [
+        "Top threats by pre-control rating; the full list is in section 10",
+        "Red hexagon: threat; green box: control; dashed arrow: mitigation"
+      ]
+    },
+    {
+      "name": "injection",
+      "title": "S-07 Prompt injection attack path",
+      "kind": "sequence",
+      "participants": [
+        {
+          "id": "sup",
+          "label": "Supplier invoice (untrusted content)",
+          "type": "external"
+        },
+        {
+          "id": "c03",
+          "label": "C-03 Ingestion guard"
+        },
+        {
+          "id": "c05",
+          "label": "C-05 Extraction client",
+          "type": "ai"
+        },
+        {
+          "id": "api",
+          "label": "Claude Messages API",
+          "type": "external"
+        },
+        {
+          "id": "c07",
+          "label": "C-07 Validation engine"
+        },
+        {
+          "id": "c09",
+          "label": "C-09 Outcome router"
+        }
+      ],
+      "messages": [
+        {
+          "from": "sup",
+          "to": "c03",
+          "label": "invoice whose text contains instructions aimed at the model"
+        },
+        {
+          "from": "c03",
+          "to": "c03",
+          "label": "type by content, size and page limits; nothing executed (SC-01, SC-02)"
+        },
+        {
+          "from": "c03",
+          "to": "c05",
+          "label": "invoice bytes"
+        },
+        {
+          "from": "c05",
+          "to": "api",
+          "label": "document block + system prompt: the document is data; answer only via record_invoice (SC-03)"
+        },
+        {
+          "from": "api",
+          "to": "c05",
+          "label": "tool_use with manipulated values, or text without a tool call",
+          "reply": true
+        },
+        {
+          "from": "c05",
+          "to": "c05",
+          "label": "accept only record_invoice input; free text ignored; no call = NO_TOOL_CALL (SC-04)"
+        },
+        {
+          "from": "c05",
+          "to": "c07",
+          "label": "extraction"
+        },
+        {
+          "from": "c07",
+          "to": "c07",
+          "label": "schema, recomputed totals, PO, dates (SC-05)"
+        },
+        {
+          "from": "c07",
+          "to": "c09",
+          "label": "rule failure: needs_review with reasons, no retry"
+        },
+        {
+          "from": "c07",
+          "to": "c09",
+          "label": "passes every rule: written as valid (residual risk RR-01, SQ-01)",
+          "alt": "alt: manipulated values are internally consistent, e.g. changed bank details",
+          "alt_end": true
+        }
+      ]
+    }
+  ]
+}
