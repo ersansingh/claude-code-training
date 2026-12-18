@@ -3,7 +3,7 @@
 #   docker build -f apps/invoice-extraction-service/Dockerfile -t invoice-extraction-service:dev .
 # Runtime contract: monorepo-conventions.md §6 (port 8000, /health, UID 10001, read-only root FS).
 
-FROM python:3.12-slim AS build
+FROM python:3.13-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -14,7 +14,7 @@ COPY apps/invoice-extraction-service/ apps/invoice-extraction-service/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-editable --package invoice-extraction-service
 
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /app/.venv /app/.venv
