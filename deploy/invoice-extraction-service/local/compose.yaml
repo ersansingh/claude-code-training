@@ -45,7 +45,7 @@ services:
       retries: 12
 
   localstack:                           # S3 and Secrets Manager (aws-local)
-    image: localstack/localstack:4.4
+    image: localstack/localstack:4.14
     ports: ["127.0.0.1:4566:4566"]
     environment:
       SERVICES: s3,secretsmanager,kms
