@@ -228,7 +228,7 @@ __marimo__/
 .terraform/
 *.tfstate
 *.tfstate.*
-deploy/local/.env
+deploy/*/local/.env
 
 # Terraform plan files (CI artifacts; may contain sensitive values)
 tfplan

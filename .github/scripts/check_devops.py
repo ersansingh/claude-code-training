@@ -6,9 +6,10 @@ Usage:
   python check_devops.py --repo . --all-apps            # every app with a Dockerfile (what CI runs)
 
 Checks:
-  1 layout       Dockerfile, chart deploy/charts/<app>, values for every environment, Terraform root per
-                 environment (backend, versions, lock file, the app in tfvars), Argo CD bootstrap and
-                 ApplicationSet per environment, local compose service, the core workflows and repo files
+  1 layout       Dockerfile, everything per app under deploy/<app>/ (chart/, <env>/values.yaml and <env>/infra.yaml for every
+                 environment, local/compose.yaml), Terraform root per environment (backend, versions, lock
+                 file, reads the apps' infra.yaml), Argo CD bootstrap and ApplicationSet per environment,
+                 the core workflows and repo files
   2 workflows    every workflow and composite action: no pull_request_target; top-level permissions
                  without write; concurrency; timeout-minutes on every job; actions pinned to commit
                  SHAs; checkout with persist-credentials: false; no untrusted ${{ }} expressions
@@ -18,7 +19,7 @@ Checks:
                  no privilege escalation, capabilities dropped, seccomp, probes, resources, no SA token,
                  PDB, default-deny NetworkPolicy, internal ingress; values never use the latest tag
   4 argocd       per environment: ApplicationSet with a git files generator over
-                 deploy/<env>/apps/*/values.yaml on main, a non-default project, automated prune and
+                 deploy/*/<env>/values.yaml on main, a non-default project, automated prune and
                  self-heal except prod (manual sync); AppProjects never allow '*' source repos
   5 terraform    per root: S3 backend with use_lockfile and encrypt, version-constrained providers,
                  lock file, allowed_account_ids; modules local or version-pinned; no literal passwords,
@@ -100,25 +101,24 @@ def check_layout(root: Path, apps: list[str]) -> tuple[list[str], str]:
     for app in apps:
         required = [
             f"apps/{app}/Dockerfile",
-            f"deploy/charts/{app}/Chart.yaml",
-            f"deploy/charts/{app}/values.yaml",
-            *(f"deploy/{env}/apps/{app}/values.yaml" for env in ENVS),
+            f"deploy/{app}/chart/Chart.yaml",
+            f"deploy/{app}/chart/values.yaml",
+            *(f"deploy/{app}/{env}/{name}" for env in ENVS for name in ("values.yaml", "infra.yaml")),
         ]
         issues += [f"missing {p}" for p in required if not (root / p).is_file()]
-        compose = root / "deploy/local/compose.yaml"
+        compose = root / f"deploy/{app}/local/compose.yaml"
         if not compose.is_file():
-            issues.append("missing deploy/local/compose.yaml")
+            issues.append(f"missing deploy/{app}/local/compose.yaml")
         elif f"apps/{app}/Dockerfile" not in compose.read_text(encoding="utf-8"):
-            issues.append(f"deploy/local/compose.yaml builds no service from apps/{app}/Dockerfile")
+            issues.append(f"deploy/{app}/local/compose.yaml builds no service from apps/{app}/Dockerfile")
     for env in ENVS:
         tf = root / "deploy" / env / "terraform"
         for name in ("backend.tf", "versions.tf", "main.tf", "terraform.tfvars", ".terraform.lock.hcl"):
             if not (tf / name).is_file():
                 issues.append(f"missing deploy/{env}/terraform/{name}")
-        tfvars = tf / "terraform.tfvars"
-        if tfvars.is_file():
-            text = tfvars.read_text(encoding="utf-8")
-            issues += [f"deploy/{env}/terraform/terraform.tfvars: app {a} not in apps" for a in apps if a not in text]
+        main = tf / "main.tf"
+        if main.is_file() and "infra.yaml" not in main.read_text(encoding="utf-8"):
+            issues.append(f"deploy/{env}/terraform/main.tf: does not read deploy/<app>/{env}/infra.yaml")
         for p in (f"deploy/argocd/bootstrap/{env}.yaml", f"deploy/argocd/clusters/{env}/workloads.yaml"):
             if not (root / p).is_file():
                 issues.append(f"missing {p}")
@@ -248,11 +248,11 @@ def check_helm(root: Path, apps: list[str]) -> tuple[list[str], str]:
     issues: list[str] = []
     helm = tool("helm")
     for app in apps:
-        chart = root / "deploy/charts" / app
+        chart = root / "deploy" / app / "chart"
         if not chart.is_dir():
             continue
         for env in ENVS:
-            values = root / "deploy" / env / "apps" / app / "values.yaml"
+            values = root / "deploy" / app / env / "values.yaml"
             if not values.is_file():
                 continue
             vdoc = yaml.safe_load(values.read_text(encoding="utf-8")) or {}
@@ -315,8 +315,8 @@ def check_argocd(root: Path) -> tuple[list[str], str]:
         spec = appsets[0]["spec"]
         git = next((g["git"] for g in spec.get("generators", []) if "git" in g), None)
         paths = [f.get("path") for f in (git or {}).get("files", [])]
-        if f"deploy/{env}/apps/*/values.yaml" not in paths:
-            issues.append(f"{name}: generator must use git files deploy/{env}/apps/*/values.yaml")
+        if f"deploy/*/{env}/values.yaml" not in paths:
+            issues.append(f"{name}: generator must use git files deploy/*/{env}/values.yaml")
         if git and git.get("revision") != "main":
             issues.append(f"{name}: generator revision must be main")
         tspec = spec["template"]["spec"]
@@ -474,7 +474,7 @@ def run_tools(root: Path, apps: list[str]) -> tuple[list[str], str]:
     if helm:
         ran.append("helm lint")
         for app in apps:
-            chart = root / "deploy/charts" / app
+            chart = root / "deploy" / app / "chart"
             if chart.is_dir():
                 r = _run(
                     [

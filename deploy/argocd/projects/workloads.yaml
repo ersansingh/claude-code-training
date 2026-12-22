@@ -7,7 +7,7 @@ metadata:
   name: workloads
   namespace: argocd
 spec:
-  description: Mono-repo services (apps/*), deployed from deploy/charts and deploy/<env>/apps
+  description: Mono-repo services (apps/*), deployed from deploy/<app>/chart and deploy/<app>/<env>
   sourceRepos:
     - https://github.com/ersansingh/claude-code-training.git
   destinations:

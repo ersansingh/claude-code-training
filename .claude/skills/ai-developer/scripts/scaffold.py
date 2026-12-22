@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-GITIGNORE_LINES = [".venv/", ".gradle/", "build/", ".terraform/", "*.tfstate", "*.tfstate.*", "deploy/local/.env"]
+GITIGNORE_LINES = [".venv/", ".gradle/", "build/", ".terraform/", "*.tfstate", "*.tfstate.*", "deploy/*/local/.env"]
 GRADLE_VERSION_FALLBACK = "9.9.4"
 
 

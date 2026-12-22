@@ -21,15 +21,4 @@ state_bucket_arn            = "arn:aws:s3:::ies-tfstate-111111111111"
 alarm_emails                = []
 log_retention_days          = 400
 
-apps = {
-  invoice-extraction-service = {
-    bucket_suffix    = "invoices"
-    read_prefixes    = ["inbox/"]
-    write_prefixes   = ["results/", "manifests/"]
-    secrets          = ["anthropic-api-key", "client-api-keys"]
-    object_lock_days = 0
-    expire_days      = 90
-    llm_alarms       = { event = "invoice_processed", daily_cost_budget_usd = 20 }
-    database         = { multi_az = false }
-  }
-}
+# apps: each app's cloud resources are in deploy/<app>/test/infra.yaml (read by main.tf).

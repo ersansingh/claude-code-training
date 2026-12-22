@@ -7,7 +7,7 @@ Implements: T-046, SC-39
   python .github/scripts/bump_image_tag.py --app invoice-extraction-service --env prod --from-env pre-prod
 
 Edits only the `tag:` line inside the top-level `image:` block of
-deploy/<env>/apps/<app>/values.yaml, keeping comments and layout, so the promotion PR diff is one
+deploy/<app>/<env>/values.yaml, keeping comments and layout, so the promotion PR diff is one
 line. Accepts the same tags as the Helm chart (a 7-40 character git SHA or a sha256 digest).
 Prints `changed=true|false` and `tag=<tag>`, also to $GITHUB_OUTPUT when set. Standard library only.
 """
@@ -35,7 +35,7 @@ def values_file(root: Path, env: str, app: str) -> Path:
         raise BumpError(f"unknown environment {env!r}; expected one of {', '.join(ENVS)}")
     if not APP.match(app):
         raise BumpError(f"invalid app name {app!r}")
-    path = root / "deploy" / env / "apps" / app / "values.yaml"
+    path = root / "deploy" / app / env / "values.yaml"
     if not path.is_file():
         raise BumpError(f"{path} does not exist")
     return path

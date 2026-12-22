@@ -8,8 +8,8 @@
 /.github/                           @ersansingh/platform
 /deploy/                            @ersansingh/platform
 /deploy/argocd/                     @ersansingh/platform-admins
-/deploy/pre-prod/                   @ersansingh/release-managers @ersansingh/platform
-/deploy/prod/                       @ersansingh/release-managers @ersansingh/platform
+/deploy/*/pre-prod/                   @ersansingh/release-managers @ersansingh/platform
+/deploy/*/prod/                       @ersansingh/release-managers @ersansingh/platform
 /build-logic/                       @ersansingh/platform
 
 # Finance rules and prompts need a second, domain approver (SC-25)

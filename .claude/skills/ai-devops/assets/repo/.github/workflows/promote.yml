@@ -54,7 +54,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
           branch: promote/${{ inputs.to }}/${{ inputs.app }}
           base: main
-          add-paths: deploy/${{ inputs.to }}/apps/${{ inputs.app }}/values.yaml
+          add-paths: deploy/${{ inputs.app }}/${{ inputs.to }}/values.yaml
           commit-message: "deploy(${{ inputs.to }}): ${{ inputs.app }} ${{ steps.bump.outputs.tag }}"
           title: "deploy(${{ inputs.to }}): ${{ inputs.app }} ${{ steps.bump.outputs.tag }}"
           body: |

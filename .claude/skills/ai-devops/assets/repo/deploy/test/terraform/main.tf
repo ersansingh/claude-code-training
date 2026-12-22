@@ -1,5 +1,14 @@
 # Implements: T-041
 # test environment. Everything is in the shared stack; this root only supplies values.
+# Apps are discovered: every deploy/<app>/<env>/infra.yaml is one app's cloud resources.
+locals {
+  app_infra_files = fileset("${path.module}/../..", "*/${var.env}/infra.yaml")
+  apps = {
+    for f in local.app_infra_files :
+    split("/", f)[0] => yamldecode(file("${path.module}/../../${f}"))
+  }
+}
+
 provider "aws" {
   region              = var.region
   allowed_account_ids = [var.account_id] # refuse to run against the wrong account
@@ -34,7 +43,7 @@ module "platform" {
   state_bucket_arn            = var.state_bucket_arn
   alarm_emails                = var.alarm_emails
   log_retention_days          = var.log_retention_days
-  apps                        = var.apps
+  apps                        = local.apps
 }
 
 output "platform" {

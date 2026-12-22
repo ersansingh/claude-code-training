@@ -83,22 +83,3 @@ variable "log_retention_days" {
   type    = number
   default = 400
 }
-variable "apps" {
-  description = "Apps deployed to this environment, keyed by app name (= namespace = service account)."
-  type = map(object({
-    bucket_suffix    = string
-    read_prefixes    = list(string)
-    write_prefixes   = list(string)
-    secrets          = list(string)
-    object_lock_days = optional(number, 0)
-    expire_days      = optional(number, 90)
-    llm_alarms = optional(object({ # Claude spend and API_ERROR alarms (SC-12); omit for non-LLM apps
-      event                 = string
-      daily_cost_budget_usd = number
-    }))
-    database = optional(object({
-      instance_class = optional(string, "db.t4g.medium")
-      multi_az       = optional(bool, false)
-    }))
-  }))
-}

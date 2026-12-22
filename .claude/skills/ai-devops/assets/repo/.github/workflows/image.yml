@@ -152,7 +152,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
           branch: promote/dev/${{ matrix.app }}
           base: main
-          add-paths: deploy/dev/apps/${{ matrix.app }}/values.yaml
+          add-paths: deploy/${{ matrix.app }}/dev/values.yaml
           commit-message: "deploy(dev): ${{ matrix.app }} ${{ github.sha }}"
           title: "deploy(dev): ${{ matrix.app }} ${{ github.sha }}"
           body: |

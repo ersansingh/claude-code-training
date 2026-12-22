@@ -1,15 +1,15 @@
 # Implements: T-046, NFR-16
 # Local stack for invoice-extraction-service: the app image plus stand-ins for its dependencies.
-#   docker compose -f deploy/local/compose.yaml up --build
+#   docker compose -f deploy/invoice-extraction-service/local/compose.yaml up --build
 #   curl http://localhost:8000/health
 # Claude is a WireMock stub by default (no key, no cost). To call the real API instead, set
-# ANTHROPIC_BASE_URL= and ANTHROPIC_API_KEY in deploy/local/.env (git-ignored).
+# ANTHROPIC_BASE_URL= and ANTHROPIC_API_KEY in deploy/invoice-extraction-service/local/.env (git-ignored).
 name: ies-local
 
 services:
   app:
     build:
-      context: ../..
+      context: ../../..
       dockerfile: apps/invoice-extraction-service/Dockerfile
     image: invoice-extraction-service:local
     ports: ["127.0.0.1:8000:8000"]

@@ -1,5 +1,5 @@
 # Implements: T-056, SC-39, SC-38
-# One Application per deploy/pre-prod/apps/<app>/values.yaml: adding an app is adding its values file.
+# One Application per deploy/<app>/pre-prod/values.yaml: adding an app is adding its values file.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -13,12 +13,12 @@ spec:
         repoURL: https://github.com/__GITHUB_REPOSITORY__.git
         revision: main
         files:
-          - path: deploy/pre-prod/apps/*/values.yaml
+          - path: deploy/*/pre-prod/values.yaml
   syncPolicy:
     preserveResourcesOnDeletion: true
   template:
     metadata:
-      name: '{{ .path.basename }}'
+      name: '{{ index .path.segments 1 }}'
       labels:
         env: pre-prod
       annotations:
@@ -29,14 +29,14 @@ spec:
       source:
         repoURL: https://github.com/__GITHUB_REPOSITORY__.git
         targetRevision: main
-        path: 'deploy/charts/{{ .path.basename }}'
+        path: 'deploy/{{ index .path.segments 1 }}/chart'
         helm:
-          releaseName: '{{ .path.basename }}'
+          releaseName: '{{ index .path.segments 1 }}'
           valueFiles:
-            - '../../pre-prod/apps/{{ .path.basename }}/values.yaml'
+            - '../pre-prod/values.yaml'
       destination:
         server: https://kubernetes.default.svc
-        namespace: '{{ .path.basename }}'
+        namespace: '{{ index .path.segments 1 }}'
       syncPolicy:
         automated: {prune: true, selfHeal: true}
         syncOptions: [CreateNamespace=true, ServerSideApply=true, PruneLast=true]

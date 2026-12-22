@@ -1,0 +1,12 @@
+# Implements: __TASKS__
+# __ENV__ cloud resources for __APP__. The __ENV__ Terraform root (deploy/__ENV__/terraform) reads this
+# file; the platform stack creates the bucket, IAM scope, secrets and, when set, the database and alarms.
+# Schema: the `apps` variable of deploy/terraform/stacks/platform/variables.tf.
+bucket_suffix: __APP__
+read_prefixes: [in/]
+write_prefixes: [out/]
+secrets: []
+# object_lock_days: 30
+# expire_days: 90
+# database: {multi_az: false}
+# llm_alarms: {event: <per-item log event>, daily_cost_budget_usd: 20}

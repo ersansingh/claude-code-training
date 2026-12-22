@@ -197,11 +197,11 @@ jobs:
       - name: Helm lint and render every chart with every environment's values
         run: |
           set -euo pipefail
-          for chart in deploy/charts/*/; do
-            app=$(basename "$chart")
+          for chart in deploy/*/chart/; do
+            app=$(basename "$(dirname "$chart")")
             helm lint "$chart" --set image.repository=r --set image.tag=0000000 \
               --set ingress.host=h --set ingress.certificateArn=a
-            for values in deploy/*/apps/"$app"/values.yaml; do
+            for values in deploy/"$app"/*/values.yaml; do
               helm template "$app" "$chart" -f "$values" --set image.tag=0000000 --set batch.enabled=true > /dev/null
               echo "rendered $chart with $values"
             done

@@ -21,6 +21,4 @@ state_bucket_arn            = "arn:aws:s3:::__PREFIX__-tfstate-__NONPROD_ACCOUNT
 alarm_emails                = []
 log_retention_days          = 400
 
-apps = {
-  # scaffold_delivery.py app adds one entry per app
-}
+# apps: each app's cloud resources are in deploy/<app>/test/infra.yaml (read by main.tf).

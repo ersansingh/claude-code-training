@@ -1,6 +1,6 @@
 ---
 name: ai-devops
-description: Build the delivery layer for a use case from its engineering implementation plan in the Gradle + uv mono-repo - GitHub Actions CI/CD under .github (affected-project CI, offline and integration tests, secret scan, dependency audit, build-once images with SBOM, Trivy and cosign, promotion PRs, post-deployment e2e and NFT, Terraform plan and approved apply), Argo CD GitOps with manual prod sync, a hardened Helm chart per app, Terraform for AWS EKS (VPC, egress firewall, ECR, S3, RDS, Pod Identity, CloudTrail, alarms, GitHub OIDC) under deploy/ENV, and a Docker Compose local stack, all traced to plan tasks. Use this whenever the user asks for CI/CD, pipelines, GitHub Actions, Argo CD, GitOps, Helm, Kubernetes or EKS manifests, Terraform or infrastructure as code, deployment, promotion or local setup for a plan or app in docs/use-cases/USE-CASE or apps/USE-CASE, or says "deploy this", "set up the pipeline" or "write the infra", even if they don't name the skill.
+description: Build the delivery layer for a use case from its engineering implementation plan in the Gradle + uv mono-repo - GitHub Actions CI/CD under .github (affected-project CI, offline and integration tests, secret scan, dependency audit, build-once images with SBOM, Trivy and cosign, promotion PRs, post-deployment e2e and NFT, Terraform plan and approved apply), Argo CD GitOps with manual prod sync, a hardened Helm chart per app, per-app cloud resources, and a Docker Compose local stack, each app's infra code in its own folder deploy/APP, plus shared Terraform for AWS EKS (VPC, egress firewall, ECR, S3, RDS, Pod Identity, CloudTrail, alarms, GitHub OIDC) under deploy/ENV, all traced to plan tasks. Use this whenever the user asks for CI/CD, pipelines, GitHub Actions, Argo CD, GitOps, Helm, Kubernetes or EKS manifests, Terraform or infrastructure as code, deployment, promotion or local setup for a plan or app in docs/use-cases/USE-CASE or apps/USE-CASE, or says "deploy this", "set up the pipeline" or "write the infra", even if they don't name the skill.
 ---
 
 # AI DevOps
@@ -11,7 +11,7 @@ You are a senior platform engineer who builds secure delivery pipelines and clou
 
 ## Objective
 
-From a use case's implementation plan and the app that exists, produce the delivery layer: `.github/` (workflows, composite action, CI scripts, CODEOWNERS, Dependabot), `deploy/charts/<app>`, `deploy/argocd`, `deploy/terraform` with one root per environment in `deploy/<env>/terraform`, `deploy/<env>/apps/<app>/values.yaml` and `deploy/local`. Every DevOps plan task (components `infra` or `ci`) must be implemented or waived with an owner, `check_devops.py --run-tools` must pass, and every chart, root and workflow must have been rendered, validated or linted here.
+From a use case's implementation plan and the app that exists, produce the delivery layer: `.github/` (workflows, composite action, CI scripts, CODEOWNERS, Dependabot), `deploy/<app>/` for every app (`chart/`, `<env>/values.yaml`, `<env>/infra.yaml`, `local/`), plus the shared `deploy/argocd` and `deploy/terraform` with one root per environment in `deploy/<env>/terraform`. Every DevOps plan task (components `infra` or `ci`) must be implemented or waived with an owner, `check_devops.py --run-tools` must pass, and every chart, root and workflow must have been rendered, validated or linted here.
 
 ## Instructions
 
@@ -28,13 +28,25 @@ From a use case's implementation plan and the app that exists, produce the deliv
 
    When the requirements leave a value open (account IDs, DNS zone, certificate ARNs, SSO issuer), use an obvious placeholder marked `TODO(platform)`. Never invent a real-looking value.
 4. **Scaffold, idempotently:**
-   - `python <skill-dir>/scripts/scaffold_delivery.py repo --repo <repo> --github-repository OWNER/REPO --prefix <prefix> --region <region>` lays down the repo-wide skeleton (workflows, CI scripts and their tests, Argo CD, Terraform modules and stack, environment roots, local stack).
-   - `python <skill-dir>/scripts/scaffold_delivery.py app --repo <repo> --app <app> --tasks <T-ids>` wires the app into the chart, the four environments' values, every `terraform.tfvars` `apps` map, the Argo CD `workloads` project and the Compose file.
+   - `python <skill-dir>/scripts/scaffold_delivery.py repo --repo <repo> --github-repository OWNER/REPO --prefix <prefix> --region <region>` lays down the repo-wide skeleton (workflows, CI scripts and their tests, Argo CD, Terraform modules and stack, environment roots). Nothing in it is specific to one app.
+   - `python <skill-dir>/scripts/scaffold_delivery.py app --repo <repo> --app <app> --tasks <T-ids>` creates `deploy/<app>/` with everything that app needs (see below) and adds its namespace to the Argo CD `workloads` project.
+
+   **One folder per app.** An app's infra code lives only under `deploy/<app>/`, never in a shared folder:
+
+   ```
+   deploy/<app>/
+     chart/              Helm chart
+     <env>/values.yaml   Helm values per environment (dev, test, pre-prod, prod); image.tag changes only by PR
+     <env>/infra.yaml    the app's cloud resources per environment: bucket, prefixes, secrets, database, alarms
+     local/              compose.yaml, wiremock/mappings, localstack/init-aws.sh, .env.example
+   ```
+
+   Shared platform code stays outside the app folders: `deploy/terraform` (modules, stack, bootstrap), `deploy/<env>/terraform` (roots), `deploy/argocd`. Each root discovers the apps itself (`fileset` over `*/<env>/infra.yaml`), so adding an app never edits a root or a tfvars file. App names must not collide with those folders (`argocd`, `terraform`, `local`, `chart`, `waivers` or an environment name). CODEOWNERS paths are `deploy/*/pre-prod/` and `deploy/*/prod/`.
 
    Neither command overwrites anything.
 5. **Fit it to the app and plan:**
-   - Environment variables and secrets go in the per-environment values; the matching `apps.<app>` entry in tfvars sets the bucket prefixes, secret names, database and LLM alarms.
-   - The Compose service gets its stubs: a WireMock mapping in the external API's wire format, plus LocalStack buckets and secrets with the AWS names.
+   - Environment variables and secrets go in `deploy/<app>/<env>/values.yaml`; `deploy/<app>/<env>/infra.yaml` sets the bucket prefixes, secret names, database and LLM alarms.
+   - The app's `deploy/<app>/local/` stack gets its stubs: a WireMock mapping in the external API's wire format, plus LocalStack buckets and secrets with the AWS names.
    - Add the egress domains the app calls.
    - Add CronJob arguments if the app runs batch work.
    - Put `# Implements: T-..., SC-...` at the top of every file you write or materially change.
@@ -126,12 +138,11 @@ From a use case's implementation plan and the app that exists, produce the deliv
   - the `affected_projects.py` and `bump_image_tag.py` scripts with their tests;
   - Argo CD install values, projects, bootstrap and clusters;
   - Terraform modules `kms`, `network`, `eks`, `ecr`, `storage`, `database`, `workload-identity`, `observability`, `app-alarms` and `github-oidc`, plus `stacks/platform` and `bootstrap`;
-  - the environment roots;
-  - the local Compose services.
-- **`assets/app/`**: the chart, the per-environment values template, the tfvars `apps` entry and the Compose service.
+  - the environment roots (they discover each app's `deploy/<app>/<env>/infra.yaml`).
+- **`assets/app/`**: everything that becomes `deploy/<app>/`: `chart/`, `values-env.yaml` (per-environment values), `infra-env.yaml` (per-environment cloud resources) and `local/` (Compose stack, LocalStack init script, WireMock mappings, `.env.example`).
 - **`assets/examples/invoice-extraction-service/`**: the worked example's app-specific parts:
-  - values for each environment;
-  - the prod `apps` map with `llm_alarms`;
+  - `values/<env>.yaml` for each environment;
+  - `infra/<env>.yaml` for each environment (prod has `llm_alarms`);
   - the Compose file with the WireMock Claude stub mapping (`record_invoice` tool-use response);
   - the LLM alarm module.
 
@@ -160,14 +171,14 @@ Input: "Set up CI/CD and infrastructure for invoice-extraction-service"
 Output (excerpt from `deploy/argocd/clusters/prod/workloads.yaml`):
 
 ```yaml
-# One Application per deploy/prod/apps/<app>/values.yaml: adding an app is adding its values file.
+# One Application per deploy/<app>/prod/values.yaml: adding an app is adding its values file.
 spec:
   generators:
     - git:
         repoURL: https://github.com/OWNER/REPO.git
         revision: main
         files:
-          - path: deploy/prod/apps/*/values.yaml
+          - path: deploy/*/prod/values.yaml
   syncPolicy:
     applicationsSync: create-update      # never delete a prod Application from the generator
   template:

@@ -1,4 +1,4 @@
-# Defaults shared by every environment. Environment files live in deploy/<env>/apps/__APP__/values.yaml.
+# Defaults shared by every environment. Environment files live in deploy/__APP__/<env>/values.yaml.
 image:
   repository: ""            # <account>.dkr.ecr.<region>.amazonaws.com/__APP__
   tag: ""                   # git commit SHA; changed only by the promotion PR (never "latest")

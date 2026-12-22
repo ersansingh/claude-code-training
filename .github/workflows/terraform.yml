@@ -1,5 +1,5 @@
 # Implements: T-041, T-042, T-043, T-047, SC-27, SC-29, SC-39
-# Infrastructure as code for deploy/<env>/terraform and the shared modules.
+# Infrastructure as code for deploy/<env>/terraform, the shared modules and each app's deploy/<app>/<env>/infra.yaml.
 #   pull request : fmt, tflint, Trivy config scan, then a read-only plan per environment (OIDC role
 #                  tf-plan), shown in the job summary and kept as an artifact.
 #   main         : plan and apply environment by environment (dev -> test -> pre-prod -> prod); each
@@ -9,10 +9,10 @@ name: terraform
 
 on:
   pull_request:
-    paths: ["deploy/terraform/**", "deploy/*/terraform/**", ".github/workflows/terraform.yml"]
+    paths: ["deploy/terraform/**", "deploy/*/terraform/**", "deploy/*/*/infra.yaml", ".github/workflows/terraform.yml"]
   push:
     branches: [main]
-    paths: ["deploy/terraform/**", "deploy/*/terraform/**", ".github/workflows/terraform.yml"]
+    paths: ["deploy/terraform/**", "deploy/*/terraform/**", "deploy/*/*/infra.yaml", ".github/workflows/terraform.yml"]
   workflow_dispatch:
 
 permissions:

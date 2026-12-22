@@ -26,7 +26,7 @@ terraform PR ─► fmt, validate, tflint, trivy, plan per env ─► merge ─�
 ```
 
 - **Build once, promote the same artifact.** The image is built only on `main`, tagged with the commit SHA (immutable in ECR), and every environment runs that tag. Promotion copies a tag that already passed the previous environment; nothing is rebuilt.
-- **Git is the deployment API.** CI never holds cluster credentials and never runs `kubectl` or `helm upgrade` (SC-39). A deployment is a reviewed change to `deploy/<env>/apps/<app>/values.yaml`; Argo CD applies it and reverts drift.
+- **Git is the deployment API.** CI never holds cluster credentials and never runs `kubectl` or `helm upgrade` (SC-39). A deployment is a reviewed change to `deploy/<app>/<env>/values.yaml`; Argo CD applies it and reverts drift.
 - **Gates where risk is.** dev and test sync automatically; pre-prod needs CODEOWNERS (release managers) on the promotion PR; prod additionally needs a manual Sync. Terraform applies run in GitHub environments with required reviewers.
 
 ## 2. GitHub Actions
@@ -69,7 +69,7 @@ The chart implements the service runtime contract (monorepo-conventions.md §6) 
 
 ## 5. Argo CD
 
-- **App-of-apps + ApplicationSet per environment.** `bootstrap/<env>.yaml` (applied once by a human through SSO) points at `clusters/<env>/`, which holds the AppProjects, the `workloads` ApplicationSet, the `addons` ApplicationSet and Argo CD itself. Adding an app is adding `deploy/<env>/apps/<app>/values.yaml`: the git **files** generator creates the Application **(checked)**.
+- **App-of-apps + ApplicationSet per environment.** `bootstrap/<env>.yaml` (applied once by a human through SSO) points at `clusters/<env>/`, which holds the AppProjects, the `workloads` ApplicationSet, the `addons` ApplicationSet and Argo CD itself. Adding an app is adding `deploy/<app>/<env>/values.yaml`: the git **files** generator creates the Application **(checked)**.
 - **Sync policy:** automated with `prune` and `selfHeal` in dev/test/pre-prod; **prod has no `automated` block** **(checked)**; `ServerSideApply`, `PruneLast`, `CreateNamespace` with `managedNamespaceMetadata` setting Pod Security *restricted* labels; retry with backoff. The prod ApplicationSet uses `applicationsSync: create-update` and `preserveResourcesOnDeletion`, so deleting a values file never deletes prod.
 - **Projects, not `default`** **(checked)**: `workloads` allows only this repository and one namespace per app, no cluster-scoped kinds except Namespace, and no RBAC objects; `platform` allows the pinned upstream chart repositories. Never `sourceRepos: ['*']` **(checked)**.
 - **Self-managed Argo CD** from pinned chart values (`install/`), with SSO (OIDC), `policy.default: role:readonly`, `exec.enabled: false`, `admin.enabled: false`, group-based RBAC (platform admins; deployers per environment).
@@ -78,7 +78,7 @@ The chart implements the service runtime contract (monorepo-conventions.md §6) 
 
 ## 6. Terraform on AWS
 
-- **Layout:** small single-purpose modules; one `stacks/platform` composition used by every environment; thin roots in `deploy/<env>/terraform` that only set values. Environments differ in `terraform.tfvars`, never in code.
+- **Layout:** small single-purpose modules; one `stacks/platform` composition used by every environment; thin roots in `deploy/<env>/terraform` that only set values. Environments differ in `terraform.tfvars`, never in code. Per-app cloud resources are not in the roots: each app owns `deploy/<app>/<env>/infra.yaml`, which the root discovers with `fileset` + `yamldecode` and passes to the stack as `apps`.
 - **State:** S3 backend with `use_lockfile = true` (native S3 locking, no DynamoDB) and `encrypt = true` **(checked)**; one state bucket per account from `bootstrap/` (versioned, KMS, TLS-only, `prevent_destroy`).
 - **Pinning:** `required_version`, provider constraints `~> 6.0` **(checked)** and the committed `.terraform.lock.hcl` **(checked)**; CI inits with `-lockfile=readonly`. Modules are local or pinned by `?ref=`/`version` **(checked)**.
 - **Safety rails:** `allowed_account_ids` on the provider **(checked)**; `default_tags`; no literal secrets **(checked)** (RDS uses `manage_master_user_password`; Secrets Manager secrets are created empty and filled out of band); no public EKS endpoint and no `0.0.0.0/0` ingress **(checked)**.
@@ -87,7 +87,7 @@ The chart implements the service runtime contract (monorepo-conventions.md §6) 
 
 ## 7. Local environment
 
-`deploy/local/compose.yaml` runs the real image with the production runtime contract (read-only, non-root, no capabilities) plus WireMock (Claude stub mapping), LocalStack (S3, Secrets Manager; init script creates the same bucket and secret names) and Postgres, bound to `127.0.0.1` only. `.env.example` holds safe defaults; `.env` is git-ignored. Integration tests do not use this stack; they start their own containers with Testcontainers.
+`deploy/<app>/local/compose.yaml` (one local stack per app, with its own WireMock mappings and LocalStack init script) runs the real image with the production runtime contract (read-only, non-root, no capabilities) plus WireMock (Claude stub mapping), LocalStack (S3, Secrets Manager; init script creates the same bucket and secret names) and Postgres, bound to `127.0.0.1` only. `.env.example` holds safe defaults; `.env` is git-ignored. Integration tests do not use this stack; they start their own containers with Testcontainers.
 
 ## 8. Post-deployment testing
 
@@ -114,7 +114,7 @@ Read `work-items.json`: every task whose `components` include `infra` or `ci` mu
 | Contract tests / spec validation in CI | `ci.yml` (`openapi` job; contract tests run in `deployed.yml`) |
 | Offline test suite with network blocked | `ci.yml` (`offline-unit`) |
 | AWS baseline, egress allow-list, secrets, storage, database, observability | `deploy/terraform/modules/*`, `stacks/platform`, env roots |
-| Image, chart, deploy with probes/HPA/PDB, CronJob | app `Dockerfile`, `deploy/charts/<app>`, env values, `image.yml`, `promote.yml` |
+| Image, chart, deploy with probes/HPA/PDB, CronJob | app `Dockerfile`, `deploy/<app>/chart`, `deploy/<app>/<env>/values.yaml` and `infra.yaml`, `image.yml`, `promote.yml` |
 | Cluster add-ons, Argo CD bootstrap, workload hardening | `deploy/argocd/**`, chart security context and NetworkPolicy |
 | Restore drill, load test, security tabletop | infrastructure that enables them (PITR, versioning, `deployed.yml` nft); the exercise itself is a waiver owned by a person |
 

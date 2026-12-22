@@ -80,7 +80,7 @@ def test_root_build_file_selects_everything(repo: object) -> None:
 
 
 def test_devops_and_docs_flags(repo: object) -> None:
-    out = outputs(repo, "deploy/dev/apps/invoices/values.yaml", "docs/use-cases/invoices/api/spec.yaml")
+    out = outputs(repo, "deploy/invoices/dev/values.yaml", "docs/use-cases/invoices/api/spec.yaml")
     assert out["projects"] == []
     assert out["python"] is False
     assert out["devops"] is True

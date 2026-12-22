@@ -1,0 +1,14 @@
+# Implements: T-041, SC-12
+# pre-prod cloud resources for invoice-extraction-service: bucket, IAM scope, secrets, database and LLM alarms.
+# The pre-prod Terraform root (deploy/pre-prod/terraform) reads this file; the platform stack creates the resources.
+bucket_suffix: invoices
+read_prefixes: [inbox/]
+write_prefixes: [results/, manifests/]
+secrets: [anthropic-api-key, client-api-keys]
+object_lock_days: 30
+expire_days: 90
+llm_alarms:
+  event: invoice_processed
+  daily_cost_budget_usd: 50
+database:
+  multi_az: false

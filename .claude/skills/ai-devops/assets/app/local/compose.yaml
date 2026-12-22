@@ -1,0 +1,74 @@
+# Implements: __TASKS__, NFR-16
+# Local stack for __APP__: the app image plus stand-ins for its dependencies (WireMock for external
+# HTTP APIs, LocalStack for AWS, Postgres). Everything the app needs locally lives in this folder.
+#   docker compose -f deploy/__APP__/local/compose.yaml up --build
+#   curl http://localhost:__PORT__/health
+# Real keys go in deploy/__APP__/local/.env (git-ignored), never in this file.
+name: __PREFIX__-local-__APP__
+
+services:
+  __APP__:
+    build:
+      context: ../../..
+      dockerfile: apps/__APP__/Dockerfile
+    image: __APP__:local
+    ports: ["127.0.0.1:__PORT__:8000"]
+    env_file:
+      - path: .env.example
+      - path: .env
+        required: false
+    read_only: true                     # same runtime contract as the Helm chart
+    tmpfs: ["/tmp:size=512m"]
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      stub: {condition: service_healthy}
+      localstack: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  stub:                                 # external HTTP API stand-in; mappings in wiremock/mappings/
+    image: wiremock/wiremock:3.13.0
+    command: ["--port", "8080", "--disable-banner"]
+    ports: ["127.0.0.1:8089:8080"]
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  localstack:                           # S3 and Secrets Manager
+    image: localstack/localstack:4.4
+    ports: ["127.0.0.1:4566:4566"]
+    environment:
+      SERVICES: s3,secretsmanager,kms
+      AWS_DEFAULT_REGION: __REGION__
+      LOCAL_BUCKETS: ""                 # space-separated, same names as in AWS
+      LOCAL_SECRETS: ""
+    volumes:
+      - ./localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "awslocal s3api list-buckets"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  postgres:
+    image: postgres:17-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: local-only # pragma: allowlist secret
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
+      interval: 5s
+      timeout: 3s
+      retries: 12

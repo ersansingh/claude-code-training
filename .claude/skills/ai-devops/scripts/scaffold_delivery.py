@@ -8,10 +8,12 @@ Usage:
 
 repo  copies assets/repo (.github workflows, composite action, CI scripts and their tests, CODEOWNERS,
       Dependabot, PR template; deploy/argocd; deploy/terraform modules, stack and bootstrap; the four
-      environment roots; deploy/local shared services), filling in the placeholders.
-app   wires one app: chart deploy/charts/<app> (from assets/app/chart), deploy/<env>/apps/<app>/values.yaml
-      for every environment, the app's entry in every terraform.tfvars `apps` map, its namespace in the
-      Argo CD `workloads` AppProject, and a service in deploy/local/compose.yaml.
+      environment roots), filling in the placeholders. Nothing app-specific.
+app   lays down everything for one app under its own folder deploy/<app>/: chart/ (from assets/app/chart),
+      <env>/values.yaml and <env>/infra.yaml for every environment (the infra.yaml files are what the
+      environment Terraform roots discover), and local/ (Compose stack, WireMock and LocalStack stubs).
+      It also adds the app's namespace to the Argo CD `workloads` AppProject and git-ignores
+      deploy/*/local/.env.
 
 Idempotent: existing files are never overwritten (reported as `kept`), and entries already present are
 left alone, so rerunning after an upgrade only adds what is missing. Standard library only.
@@ -32,6 +34,7 @@ ENVS = {"dev": 10, "test": 20, "pre-prod": 30, "prod": 40}
 PROD_ACCOUNT_ENVS = {"pre-prod", "prod"}
 APP_NAME = re.compile(r"^[a-z][a-z0-9-]{1,40}[a-z0-9]$")
 BINARY = {".png", ".jpg", ".zip", ".ico"}
+RESERVED = {"argocd", "terraform", "local", "chart", "waivers", *ENVS}  # deploy/<name> is taken
 
 
 class Scaffold:
@@ -119,17 +122,6 @@ def cmd_repo(args: argparse.Namespace) -> int:
     return 0
 
 
-def _insert_tfvars_app(path: Path, block: str, app: str) -> bool:
-    text = path.read_text(encoding="utf-8")
-    m = re.search(r"^apps = \{\n(?P<body>.*?)^\}\n", text, re.S | re.M)
-    if not m:
-        raise SystemExit(f"error: {path} has no top-level `apps = {{ ... }}` block")
-    if re.search(rf"^\s+{re.escape(app)}\s*=\s*\{{", m.group("body"), re.M):
-        return False
-    path.write_text(text[: m.end("body")] + block + text[m.end("body") :], encoding="utf-8", newline="\n")
-    return True
-
-
 def _add_project_destination(path: Path, app: str) -> bool:
     text = path.read_text(encoding="utf-8")
     if re.search(rf"namespace: {re.escape(app)}\s*$", text, re.M):
@@ -150,6 +142,9 @@ def cmd_app(args: argparse.Namespace) -> int:
     app = args.app
     if not APP_NAME.match(app):
         print(f"error: app name {app!r} must be kebab-case (3-42 characters)", file=sys.stderr)
+        return 2
+    if app in RESERVED:
+        print(f"error: app name {app!r} is reserved (deploy/{app} is a platform folder)", file=sys.stderr)
         return 2
     root = args.repo
     tfvars = root / "deploy/dev/terraform/terraform.tfvars"
@@ -176,37 +171,32 @@ def cmd_app(args: argparse.Namespace) -> int:
     s = Scaffold(root, values)
     if not (root / "apps" / app / "Dockerfile").is_file():
         print(f"warning: apps/{app}/Dockerfile not found (ai-developer creates it); wiring anyway")
-    s.copy_tree(ASSETS / "app/chart", f"deploy/charts/{app}")
-    template = (ASSETS / "app/values-env.yaml").read_text(encoding="utf-8")
+    base = f"deploy/{app}"
+    s.copy_tree(ASSETS / "app/chart", f"{base}/chart")
+    s.copy_tree(ASSETS / "app/local", f"{base}/local")
+    values_tpl = (ASSETS / "app/values-env.yaml").read_text(encoding="utf-8")
+    infra_tpl = (ASSETS / "app/infra-env.yaml").read_text(encoding="utf-8")
     for env, n in ENVS.items():
         s.write(
-            f"deploy/{env}/apps/{app}/values.yaml",
-            s.fill(template, {"ENV": env, "N": str(n), "ACCOUNT": accounts[env]}),
+            f"{base}/{env}/values.yaml",
+            s.fill(values_tpl, {"ENV": env, "N": str(n), "ACCOUNT": accounts[env]}),
         )
-    block = s.fill((ASSETS / "app/tfvars-entry.hcl").read_text(encoding="utf-8"))
-    for env in ENVS:
-        path = root / "deploy" / env / "terraform/terraform.tfvars"
-        (s.updated if _insert_tfvars_app(path, block, app) else s.kept).append(
-            f"{path.relative_to(root).as_posix()} (apps.{app})"
-        )
+        s.write(f"{base}/{env}/infra.yaml", s.fill(infra_tpl, {"ENV": env}))
     project = root / "deploy/argocd/projects/workloads.yaml"
     if project.is_file():
         (s.updated if _add_project_destination(project, app) else s.kept).append(
             f"deploy/argocd/projects/workloads.yaml ({app})"
         )
-    compose = root / "deploy/local/compose.yaml"
-    if compose.is_file():
-        text = compose.read_text(encoding="utf-8")
-        if re.search(rf"^  {re.escape(app)}:\s*$", text, re.M):
-            s.kept.append(f"deploy/local/compose.yaml ({app})")
-        else:
-            service = s.fill((ASSETS / "app/compose-service.yaml").read_text(encoding="utf-8"))
-            text = text.replace("\nservices:\n", "\nservices:" + service, 1)
-            compose.write_text(text, encoding="utf-8", newline="\n")
-            s.updated.append(f"deploy/local/compose.yaml ({app})")
+    ignore = root / ".gitignore"
+    line = "deploy/*/local/.env"
+    text = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
+    if line not in text.splitlines():
+        ignore.write_text(text + ("" if text.endswith("\n") or not text else "\n") + line + "\n", encoding="utf-8", newline="\n")
+        s.updated.append(f".gitignore ({line})")
     s.report()
     print(
-        f"\nnext: set env vars and secrets in deploy/*/apps/{app}/values.yaml and apps.{app} in terraform.tfvars; "
+        f"\nnext: set env vars and secrets in deploy/{app}/<env>/values.yaml and the app's cloud resources in "
+        f"deploy/{app}/<env>/infra.yaml; "
         "run check_devops.py --use-case " + app + " --run-tools"
     )
     return 0
@@ -222,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--region", default="eu-west-1")
     r.add_argument("--nonprod-account", default="111111111111")
     r.add_argument("--prod-account", default="222222222222")
-    a = sub.add_parser("app", help="wire one app into charts, environments, Terraform, Argo CD and compose")
+    a = sub.add_parser("app", help="lay down deploy/<app>/ (chart, per-environment values and infra, local stack)")
     a.add_argument("--repo", type=Path, default=Path.cwd())
     a.add_argument("--app", required=True)
     a.add_argument("--port", type=int, default=8000, help="local host port for docker compose")

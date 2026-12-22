@@ -6,11 +6,11 @@ output "cluster_name" {
   value = module.eks.cluster_name
 }
 output "app_subnet_cidrs" {
-  description = "networkPolicy.ingressCidrs in deploy/<env>/apps/*/values.yaml."
+  description = "networkPolicy.ingressCidrs in deploy/*/<env>/values.yaml."
   value       = module.network.app_subnet_cidrs
 }
 output "database_subnet_cidrs" {
-  description = "networkPolicy.databaseCidrs in deploy/<env>/apps/*/values.yaml."
+  description = "networkPolicy.databaseCidrs in deploy/*/<env>/values.yaml."
   value       = module.network.database_subnet_cidrs
 }
 output "ecr_repository_urls" {

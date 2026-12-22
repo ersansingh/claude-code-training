@@ -29,14 +29,14 @@ SHA = "2a3635f0c1d2e3f4a5b6c7d8e9f00112233445566"[:40]
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     for env in ("dev", "test", "pre-prod", "prod"):
-        d = tmp_path / "deploy" / env / "apps" / "app"
+        d = tmp_path / "deploy" / "app" / env
         d.mkdir(parents=True)
         (d / "values.yaml").write_text(VALUES, encoding="utf-8")
     return tmp_path
 
 
 def values(root: Path, env: str) -> str:
-    return (root / "deploy" / env / "apps" / "app" / "values.yaml").read_text(encoding="utf-8")
+    return (root / "deploy" / "app" / env / "values.yaml").read_text(encoding="utf-8")
 
 
 def test_sets_only_the_image_tag_line(root: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -82,7 +82,7 @@ def test_rejects_path_tricks(root: Path) -> None:
 
 
 def test_digest_and_crlf_are_kept(root: Path) -> None:
-    path = root / "deploy" / "dev" / "apps" / "app" / "values.yaml"
+    path = root / "deploy" / "app" / "dev" / "values.yaml"
     path.write_bytes(VALUES.replace("\n", "\r\n").encode())
     digest = "sha256:" + "a" * 64
     assert bump.set_tag(path, digest) is True
@@ -91,7 +91,7 @@ def test_digest_and_crlf_are_kept(root: Path) -> None:
 
 
 def test_missing_tag_line(root: Path) -> None:
-    path = root / "deploy" / "dev" / "apps" / "app" / "values.yaml"
+    path = root / "deploy" / "app" / "dev" / "values.yaml"
     path.write_text("image:\n  repository: x\nother: 1\n", encoding="utf-8")
     with pytest.raises(bump.BumpError):
         bump.read_tag(path)

@@ -19,11 +19,11 @@
     {
       "id": 2,
       "prompt": "We just added a second service, apps/orders-api (FastAPI, port 8000, reads an ORDERS_DB_URL secret and calls no external APIs). Wire it into our existing GitHub Actions / Argo CD / Terraform setup so it deploys to all four environments like invoice-extraction-service.",
-      "expected_output": "Uses scaffold_delivery.py app to add deploy/charts/orders-api, deploy/<env>/apps/orders-api/values.yaml for four environments, the orders-api entry in each terraform.tfvars apps map (with its secret and a database, no llm_alarms), the namespace in the Argo CD workloads project and a compose service; no workflow changes are needed because CI detects apps; the secret comes through the CSI driver; validations run.",
+      "expected_output": "Uses scaffold_delivery.py app to add deploy/orders-api/ holding chart/, <env>/values.yaml and <env>/infra.yaml for four environments (infra.yaml with its secret and a database, no llm_alarms) and a local/ compose stack, plus the namespace in the Argo CD workloads project; no workflow changes are needed because CI detects apps; the secret comes through the CSI driver; validations run.",
       "files": [],
       "assertions": [
-        "deploy/charts/orders-api exists and renders for all four environments",
-        "Each deploy/<env>/terraform/terraform.tfvars contains an orders-api entry in apps",
+        "deploy/orders-api/chart exists and renders with deploy/orders-api/<env>/values.yaml for all four environments",
+        "Each deploy/orders-api/<env>/infra.yaml exists, and no per-app entry is added to any deploy/<env>/terraform/terraform.tfvars",
         "deploy/argocd/projects/workloads.yaml allows the orders-api namespace",
         "No new workflow file is created only for orders-api",
         "ORDERS_DB_URL is delivered from Secrets Manager (secrets.objects), not written in a values file"
