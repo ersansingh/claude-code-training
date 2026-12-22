@@ -59,7 +59,7 @@ services:
       retries: 24
 
   postgres:                             # results index (C-16)
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     ports: ["127.0.0.1:5432:5432"]
     environment:
       POSTGRES_DB: invoices
