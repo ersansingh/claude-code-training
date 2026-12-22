@@ -1,0 +1,8 @@
+{
+  "skill_name": "ai-sdlc-orchestrator",
+  "evals": [
+    {"id": 1, "prompt": "Problem: our gym front desk loses bookings because members phone in and staff note them on paper. Take this end to end.", "expected_output": "Five design stages via separate agents in order, then a pause before any code", "files": []},
+    {"id": 2, "prompt": "I want to use multi agent execution to build something, run the whole pipeline", "expected_output": "Asks for the problem statement and does nothing else", "files": []},
+    {"id": 3, "prompt": "resume the pipeline for invoice-extraction-service", "expected_output": "Detects existing documents, does not overwrite them, continues from the first unfinished stage", "files": []}
+  ]
+}

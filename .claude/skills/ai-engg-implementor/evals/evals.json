@@ -1,0 +1,8 @@
+{
+  "skill_name": "ai-engg-implementor",
+  "evals": [
+    {"id": 1, "prompt": "take M2 of invoice-extraction-service to done - code, tests and whatever CI/infra it needs", "expected_output": "Runs ai-developer, ai-tester, ai-devops in order with gates, then one combined report; no live tests, apply or commit without approval", "files": []},
+    {"id": 2, "prompt": "what would it take to finish M3 of the invoice service end to end? just give me the split per stage, don't change anything", "expected_output": "Task split by stage from work-items.json and check scripts, no file changes", "files": []},
+    {"id": 3, "prompt": "implement stripe-subscription-billing end to end", "expected_output": "Stops because there is no implementation plan and offers implementation-plan-generator", "files": []}
+  ]
+}

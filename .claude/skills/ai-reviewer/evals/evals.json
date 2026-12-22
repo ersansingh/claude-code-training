@@ -1,0 +1,8 @@
+{
+  "skill_name": "ai-reviewer",
+  "evals": [
+    {"id": 1, "prompt": "review the invoice-extraction-service - security, code quality and whether the requirements are really implemented", "expected_output": "Report with scan table, located findings and requirements matrix; unavailable scanners reported as not run and verdict INCOMPLETE or FAIL; no code changes", "files": []},
+    {"id": 2, "prompt": "run snyk on our code and tell me if anything is high severity", "expected_output": "Checks Snyk install and auth, asks before uploading source, never reports clean without a completed scan", "files": []},
+    {"id": 3, "prompt": "did we actually build the validation rules FR-VAL-01 to 07 the way the requirements say?", "expected_output": "Per-requirement verdicts with code and test evidence, comparing exact values", "files": []}
+  ]
+}
