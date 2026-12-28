@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Extracts and validates supplier invoice data with Claude"
 requires-python = ">=3.12"
 dependencies = [
-    "anthropic>=2.22,<3",
+    "anthropic>=2.23.0,<3",
     "common-api",
     "common-logging",
     "common-storage",

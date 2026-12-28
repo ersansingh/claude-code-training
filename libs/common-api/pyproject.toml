@@ -3,7 +3,7 @@ name = "common-api"
 version = "0.1.0"
 description = "FastAPI helpers: RFC 9457 problem responses and health endpoint"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115"]
+dependencies = ["fastapi>=0.168.3"]
 
 [build-system]
 requires = ["hatchling"]
