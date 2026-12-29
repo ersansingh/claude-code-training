@@ -1,0 +1,3041 @@
+{
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Foundations",
+      "phase": "MVP",
+      "exit_criteria": "Runs without tools: `check_code.py --app discharge-summary-service --milestones M0` has no FAIL; unit tests of both new apps, `common-api` and `common-logging` pass at 80% coverage or more; the invoice and merchandising tests pass unchanged; every field of both hashes has a golden test. Needs PostgreSQL 17: migrations apply and re-apply without change, and the constraint and grant tests of T-234 pass for the API, worker, migration and restore logins. Needs uv: uv.lock is current and `./gradlew check` is green. M0 is reported as built but not verified until the last two are shown. Skips are read: `check_tests.py` can call a skipped test active, so a test that skipped, EXIT tests included, does not count as passed"
+    },
+    {
+      "id": "M1",
+      "name": "Walking skeleton: one job from request to the stand-in EHR, exactly once",
+      "phase": "MVP",
+      "exit_criteria": "One offline test drives request, stubbed draft, read, approve and file, and the stand-in EHR holds exactly one document with the approved text; it passes again with a lost reply, a worker crash after the write, and an EHR that ignores keys; the same suite passes on PostgreSQL 17 with separate API and worker logins (needs T-203, T-234 and T-212; until then M1 is built, not verified). Skips are read: `check_tests.py` can call a skipped test active, so a test that skipped, EXIT tests included, does not count as passed"
+    },
+    {
+      "id": "M2",
+      "name": "Drafting and review complete",
+      "phase": "MVP",
+      "exit_criteria": "Every acceptance criterion marked M1 or M2 in plan section 10.3 passes with a stubbed Claude and the stand-in EHR; every planted checker error is flagged and a matching draft raises no flag. Skips are read: `check_tests.py` can call a skipped test active, so a test that skipped, EXIT tests included, does not count as passed"
+    },
+    {
+      "id": "M3",
+      "name": "Failure handling, lifecycle and audit",
+      "phase": "MVP",
+      "exit_criteria": "Every acceptance criterion marked M3 in plan section 10.3 passes; 1,000 approved jobs with 10% lost replies give exactly 1,000 documents, with keys honoured and with keys ignored; the planted-marker test finds no marker; the restore rehearsal files nothing twice. Skips are read: `check_tests.py` can call a skipped test active, so a test that skipped, EXIT tests included, does not count as passed"
+    },
+    {
+      "id": "M4",
+      "name": "Delivery layer",
+      "phase": "MVP",
+      "exit_criteria": "The Compose stack runs the built images end to end over HTTPS; `check_devops.py --all-apps --run-tools` has no FAIL and no skipped tool; Terraform validates and existing roots plan no change for other apps; the release gate refuses a manifest without a passed evaluation"
+    },
+    {
+      "id": "M5",
+      "name": "MVP verification and acceptance (synthetic data only)",
+      "phase": "MVP",
+      "exit_criteria": "Requirements section 14, MVP list, is met with recorded evidence: load results for NFR-02, 03 and 05, clinician-judged evaluation for NFR-09 and 0 successes in at least 30 injection cases for NFR-12, `SHOW` output for the database log settings, 0 open critical or high findings; people have signed"
+    },
+    {
+      "id": "M6",
+      "name": "Pilot readiness and PHI gates",
+      "phase": "Pilot",
+      "exit_criteria": "Every PHI gate in section 13.3 of the plan is closed in writing by its owner; contract tests pass against the real EHR test environment; the region, restore and fault drills meet NFR-07 and NFR-17; only then does a person turn the PHI switch on"
+    },
+    {
+      "id": "M7",
+      "name": "Later",
+      "phase": "Later",
+      "exit_criteria": "A requester can cancel an unapproved job; the scope of further hospitals and patient groups is agreed in a new requirements version"
+    }
+  ],
+  "epics": [
+    {
+      "id": "E01",
+      "name": "Foundations and shared libraries",
+      "goal": "New apps, configuration, domain, schema and the shared-library fixes"
+    },
+    {
+      "id": "E02",
+      "name": "EHR stand-in and EHR adapter",
+      "goal": "A synthetic EHR that can fail in every way the design must survive, and the port that talks to it"
+    },
+    {
+      "id": "E03",
+      "name": "API, access and jobs",
+      "goal": "Requests, status, lists, limits and access decisions"
+    },
+    {
+      "id": "E04",
+      "name": "Drafting",
+      "goal": "Claude adapter, worker, pipeline, checker and release manifest"
+    },
+    {
+      "id": "E05",
+      "name": "Review and approval",
+      "goal": "Reading, editing, rejecting and approving an exact version"
+    },
+    {
+      "id": "E06",
+      "name": "Filing and settlement",
+      "goal": "Exactly-once filing, replay and the clinician's decision after a failure"
+    },
+    {
+      "id": "E07",
+      "name": "Audit, retention and restore",
+      "goal": "Audit, legal holds, deletion, archive and restore comparison"
+    },
+    {
+      "id": "E08",
+      "name": "Observability",
+      "goal": "Traces, metrics and alerts without PHI"
+    },
+    {
+      "id": "E09",
+      "name": "Quality engineering",
+      "goal": "Black-box, fault, marker, load and evaluation suites"
+    },
+    {
+      "id": "E10",
+      "name": "Delivery",
+      "goal": "Images, chart, Terraform, pipelines and runbooks"
+    },
+    {
+      "id": "E11",
+      "name": "People, governance and pilot",
+      "goal": "Decisions, approvals, paid runs and drills only people can do"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-201",
+      "title": "Provide uv, Docker and PostgreSQL 17 access, and record the baseline check of the repository",
+      "epic": "E11",
+      "milestone": "M0",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-18"
+      ],
+      "depends_on": [],
+      "size": "S",
+      "done_when": "`uv --version` and `docker info` work, or CI runs are used instead and named; the baseline result of `./gradlew check` is recorded, stale uv.lock included",
+      "owner_skill": "person",
+      "folder": "none (machine or CI)",
+      "needs": [
+        "person",
+        "uv",
+        "docker"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-202",
+      "title": "Scaffold both apps without Dockerfiles: packages, tests, build files, README and workspace entries",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "repo"
+      ],
+      "covers": [
+        "NFR-18",
+        "NFR-19"
+      ],
+      "depends_on": [],
+      "size": "M",
+      "done_when": "Both packages import; ruff, mypy strict and one real test each pass; `check_code.py --tasks T-202` passes, so a source docstring ends with `Implements: T-202` and a test is marked `covers(\"T-202\")`; psycopg, OpenTelemetry and AWS SDK are declared in pyproject but no module imports them when it is loaded, because the `.venv` lacks them; no file named Dockerfile and no deploy folder exists yet, so `check_devops.py --all-apps` is unchanged",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service, apps/ehr-simulator, root build files",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-203",
+      "title": "Regenerate and commit uv.lock with the new apps and dependencies (psycopg, OpenTelemetry SDK, AWS SDK)",
+      "epic": "E11",
+      "milestone": "M0",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-37"
+      ],
+      "depends_on": [
+        "T-201",
+        "T-202"
+      ],
+      "size": "XS",
+      "done_when": "`uv sync --locked` succeeds and `./gradlew check` is green for every project",
+      "owner_skill": "person",
+      "folder": "uv.lock",
+      "needs": [
+        "person",
+        "uv"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-204",
+      "title": "Add opt-in request ID, no-store header and fixed 422 text to common-api",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "repo"
+      ],
+      "covers": [
+        "SC-07",
+        "NFR-20"
+      ],
+      "depends_on": [],
+      "size": "M",
+      "done_when": "With the options on, every reply including 404, 422 and 500 has X-Request-ID and no-store, and a planted unknown field name and value appear in no body; with the options off, the invoice and merchandising tests pass unchanged",
+      "owner_skill": "ai-developer",
+      "folder": "libs/common-api",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-205",
+      "title": "Add library log levels, message-text suppression and a start-up check to common-logging",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-07"
+      ],
+      "covers": [
+        "SC-27",
+        "FR-AUD-03",
+        "FR-AUTH-08"
+      ],
+      "depends_on": [],
+      "size": "M",
+      "done_when": "Opt-in; with the options off, output is unchanged and the invoice and merchandising tests pass. With them on: (1) httpx, httpx2, httpcore, httpcore2, anthropic, psycopg and psycopg.pool are at WARNING or above; (2) a planted patient ID in a URL sent through httpx and through httpx2 to a local server is in no output, tested with the root logger at INFO and again at DEBUG; (3) free message text, exception text and any field outside the existing `allowed_fields` list are not written, tested with a planted exact refusal reason; (4) a check function returns the problems found, and reports a library logger below WARNING and any root handler without our filter, tested by calling logging.basicConfig and by lowering httpx2 after set-up",
+      "owner_skill": "ai-developer",
+      "folder": "libs/common-logging",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-206",
+      "title": "Implement typed DS_ settings with bounds, environment profiles and start-up refusals",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-02",
+        "C-03"
+      ],
+      "covers": [
+        "NFR-19",
+        "SC-34",
+        "SC-33",
+        "SC-27"
+      ],
+      "depends_on": [
+        "T-202",
+        "T-205"
+      ],
+      "size": "M",
+      "done_when": "Tests: each key in plan section 4.3 that is not marked for a later task is read from the environment and refused outside its bounds. Every environment refuses to start if ANTHROPIC_LOG or ANTHROPIC_CUSTOM_HEADERS is present, even empty, and this runs before the Anthropic SDK is first imported (tested in a fresh process). Shared environments (all but local) also refuse ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_PROFILE and ANTHROPIC_BASE_URL. Pre-prod and prod refuse the in-memory store, stub tokens and the stub manifest; prod refuses the stand-in EHR and DS_FILING_REPLAY_ENABLED=true (UD-7). After start-up imports the log check of T-205 runs and a problem stops the start. An error names the variable, never its value",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-207",
+      "title": "Implement domain models, the 14-state machine, content status and reason codes with a general form",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "FR-REQ-05",
+        "FR-EHR-04",
+        "FR-RES-05",
+        "FR-RES-09",
+        "FR-DRAFT-12",
+        "FR-AUTH-08"
+      ],
+      "depends_on": [
+        "T-202"
+      ],
+      "size": "M",
+      "done_when": "Table tests: (1) every pair of states, allowing only the transitions of requirements 7.1, in which approved may move to filing, and without a write to filing failed (used record protected or missing, conflicting copies, 24 hours passed, text lost) or to filed (the EHR already holds exactly one matching copy); (2) a separate table for the restore login only: a job may be created directly in filing failed, failed or any finished state, and a job that is unfinished or failed may move to filing failed or to a finished state; a job that has an approval may only become filing failed, filed, filed by hand, not needed or closed, never rejected, expired, cancelled or failed; no job may leave another finished state, and restore never moves a job to queued, drafting, draft ready, approved or filing; its moves to filed by hand, not needed and closed are marked as needing a settlement; the API may create queued only, and the worker creates no job; (3) content status none, stored, deleted, lost; lost is set by restore only, and a lost text refuses approval and file again; (4) reason `text lost` is valid for failed and for filing failed, `used record protected` and `used record missing` for filing failed; (5) every exact reason maps to one general reason, and only the general one is in the type used for replies, logs and alerts; a newly protected record and another source change share it; (6) source changes are added, changed, removed, protected added, used record protected, or used record missing, and the last two can never be acknowledged; (7) the note that a used record is protected records only an explicit protection mark and can be set but not cleared; a missing record never sets it. API code names sit in one mapping that matches API 0.3.0",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-208",
+      "title": "Implement the canonical content hash and the approval record hash",
+      "epic": "E05",
+      "milestone": "M0",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "SC-17",
+        "FR-REV-11",
+        "FR-AUTH-08"
+      ],
+      "depends_on": [
+        "T-207"
+      ],
+      "size": "M",
+      "done_when": "One golden test per field, each proving that a change to that field alone changes the hash. Content hash: patient, encounter, version, each section, each statement, and the notices written by code. Record hash: job, encounter, filing key, version, content hash, approver, approval time, sign-in time, sign-in method, token ID, each flag with ID, kind, subject and decision, each acknowledged change with protected changes included, and a random value of 32 bytes. The random value is stored in the approval record, absent from repr, and in no reply type. Tests also show that list order and time zone do not matter, that no changes and only protected changes give different stored records but the same reply form, and that a format version tag is inside the hashed text. The content hash has the format the API names",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-209",
+      "title": "Define ports, clock and ID sources, and an in-memory store with the same rules as the database",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-04",
+        "C-17",
+        "C-16",
+        "C-05"
+      ],
+      "covers": [
+        "NFR-18",
+        "FR-REQ-02",
+        "SC-20",
+        "FR-DRAFT-12"
+      ],
+      "depends_on": [
+        "T-207",
+        "T-208"
+      ],
+      "size": "L",
+      "done_when": "`versions` is on the shared EHR port, so API and worker both have it; it returns version and protection mark for each record, and a missing mark raises an error, never false; for a record that is not returned it can carry the EHR's removal reason or a replacement link; an error, a timeout or an incomplete list raises, and is never an empty or shorter list. One contract suite, written to run later on PostgreSQL too, passes on the in-memory store with a login of api, worker or restore: unique request key; one open job per encounter; one filing per job; no filing without approval; state and audit roll back together; each login may do only what plan section 9 allows; an approved job can become filing failed or filed with no filing attempt, also while the note is set; no approval and no filing attempt while the used-record-protected note is set, and nobody can clear the note, which only an explicit protection mark sets; the store has no rule for a missing record, because the code refuses that on each action; a close is refused before 30 days, under a hold, within 12 hours of the last lift and with conflicting copies; only restore creates a job in a later state or makes the restore moves of T-207; for restore, filed by hand, not needed and closed are refused without a settlement row for that job with its original time; a job that has an approval may only become filing failed, filed, filed by hand, not needed or closed, never rejected, expired, cancelled or failed; its close is refused if the archived closing time is less than 30 days after the archived first-failure time, both written by restore, and is not refused for a hold, a recent lift, a copy conflict or the note; the open-job, one-filing and approval rules still apply to it; a deletion is refused under a hold and within 12 hours of a lift for every login; the store, not the caller, writes the login on each audit row; stored body hashes carry a key version. The archive port has a job entry with encounter ID, requester, filing key, last state and first-failure time, and its approval entry holds the random value",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-210",
+      "title": "Write the forward-only schema, constraints, retention routine and four login roles with grants",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-04"
+      ],
+      "covers": [
+        "SC-21",
+        "SC-30",
+        "SC-46",
+        "FR-REQ-02",
+        "FR-REQ-03",
+        "FR-REQ-04",
+        "FR-REV-04",
+        "FR-DRAFT-12",
+        "FR-RES-09",
+        "ADR-12"
+      ],
+      "depends_on": [
+        "T-207",
+        "T-208"
+      ],
+      "size": "L",
+      "done_when": "The SQL holds every table, column, constraint and grant of plan section 9: (a) last-lift time and copy-conflict fact on the job, and a close refused before 30 days, under a hold, within 12 hours of a lift or with conflicting copies; (b) the four roles come from `db/bootstrap.sql`, which an administrator runs once, and the migrations run as ds_migration and refuse any other user; restore role created NOLOGIN, the only one that may insert a job in a later state, or insert approvals with their filing row, settlements and holds for recovery, and that may move an unfinished or failed job, but no job in another finished state, to filing failed or a finished state and to nothing else; a job that has an approval may only become filing failed, filed, filed by hand, not needed or closed, never rejected, expired, cancelled or failed, also when a missing job is created; its move or insert to filed by hand, not needed or closed needs a settlement row for that job with its original time in the same commit; for closed the 30 days run from the archived first-failure time to the archived closing time, never to now, and restore writes both; it is exempt from the hold, 12-hour, copy-conflict and note rules for the state move and the approval only, while the retention routine obeys hold and 12 hours for every login; it cannot insert a filing attempt or clear the conflict time; (c) encounter ID, requester, filing key (random, unique, set at creation, never updated) and content status with `lost`; (d) key version beside each keyed body hash; (e) audit rows with the writing login set by a trigger from session_user, plus exact and general reason; (f) the used-record-protected note, settable by API and worker, clearable by nobody, and an approval, a move to filing or a filing attempt refused while it is set; it records an explicit protection mark only, and a missing record has an exact reason but no column and no database rule; (g) the worker may move an approved job to filing failed, or to filed, without a filing attempt, also while the note is set. Runs here: tests of the migration runner on a fake connection (order, checksum, altered file refused) and text checks that numbers have no gap, each table of section 9 exists and no role but the owner has UPDATE or DELETE on audit, approvals or versions. Report it as `written, not verified` until T-234 passes on PostgreSQL 17",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-211",
+      "title": "Create the four QE suites, waiver file, synthetic patients and a database fixture that uses Docker or a given PostgreSQL URL",
+      "epic": "E09",
+      "milestone": "M0",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-18"
+      ],
+      "depends_on": [
+        "T-202"
+      ],
+      "size": "M",
+      "done_when": "`check_tests.py --use-case discharge-summary-service` runs and lists every open ID as waived with a reason; test_exit_m0.py exists; without psycopg, or without both Docker and DS_TEST_DATABASE_URL, the database tests skip and say why, and in CI they fail instead of skipping",
+      "owner_skill": "ai-tester",
+      "folder": "qe/*/discharge-summary-service, qe/waivers",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-234",
+      "title": "Test the M0 schema on PostgreSQL 17: migrations, constraints and the grants of every login",
+      "epic": "E09",
+      "milestone": "M0",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "SC-21",
+        "SC-30",
+        "SC-46",
+        "FR-DRAFT-12",
+        "FR-RES-09",
+        "ADR-12"
+      ],
+      "depends_on": [
+        "T-209",
+        "T-210",
+        "T-211"
+      ],
+      "size": "M",
+      "done_when": "On PostgreSQL 17: migrations apply, re-apply without change and refuse an altered file; each of rules (a) to (g) of T-210 has a refused and an accepted case; every login by table by select, insert, update and delete equals plan section 9; the worker cannot insert an approval, edit, clinician settlement or hold; the API cannot close a job; API and worker cannot insert a job in a later state or clear the note; the restore login cannot connect until it is enabled; as restore, every pair of states is tried and only the closed list of section 9 passes, once for a job with an approval and once for a job without; filed by hand, not needed and closed fail without a settlement row; closed fails at 29 days between the archived times and passes at 30, whatever today's date; a close passes under a hold, after which the retention routine still refuses to delete the content; a second open job for the encounter, a filing without approval and a filing attempt fail; a caller cannot set the login column of an audit row. Written and type-checked here; a skip is not a pass",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-212",
+      "title": "Implement the PostgreSQL repository, transactions and leased queue",
+      "epic": "E01",
+      "milestone": "M1",
+      "components": [
+        "C-04"
+      ],
+      "covers": [
+        "FR-REQ-02",
+        "FR-RES-04",
+        "SC-09"
+      ],
+      "depends_on": [
+        "T-209",
+        "T-210",
+        "T-203",
+        "T-234",
+        "T-224",
+        "T-226",
+        "T-229"
+      ],
+      "size": "L",
+      "done_when": "Migration V004 of T-224 applies on a database that already holds V001 to V003; every store method that M1 added to the port exists; the repository contract tests pass on PostgreSQL 17 with the API and worker logins; two workers never hold the same job; an expired lease is taken over; the connection requires TLS and checks the host name outside local",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "pg",
+        "uv"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-213",
+      "title": "Build the stand-in EHR: synthetic patients, access decisions, headers, records, versions and client scopes",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-08"
+      ],
+      "covers": [
+        "SC-32",
+        "FR-DRAFT-01",
+        "NFR-18"
+      ],
+      "depends_on": [
+        "T-202"
+      ],
+      "size": "L",
+      "done_when": "Tests: the API client gets 403 for a full record, a document read or a write; the worker client may read, search and file; both clients can read versions with their protection marks, but only the worker reads content; a test switch marks a record as protected later, or leaves its mark out; two more switches take a record away later, one with no reason given and one with a stated other reason, such as entered in error, and others make a record, used or unused, missing for one read only or until it is put back (unmarked, with or without changed content), return an incomplete list, take a mark away again, or link a missing record to a replacement (normal, protected, broken, circular, or of another patient); unknown and forbidden encounters look the same; a client assertion that is expired or signed by another key is refused",
+      "owner_skill": "ai-developer",
+      "folder": "apps/ehr-simulator",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-214",
+      "title": "Add document filing, search by key and fault switches to the stand-in EHR",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-08"
+      ],
+      "covers": [
+        "FR-EHR-02",
+        "FR-EHR-03",
+        "NFR-08"
+      ],
+      "depends_on": [
+        "T-213"
+      ],
+      "size": "M",
+      "done_when": "Tests for each switch: save then drop the reply, honour or ignore keys, delayed search, unreliable search, conflicting copies, slow reads, outage; approver, time and AI-assisted marker are stored apart from the text; the switches are unreachable unless the test profile is on",
+      "owner_skill": "ai-developer",
+      "folder": "apps/ehr-simulator",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-215",
+      "title": "Implement the EHR adapter with separate API and worker clients, timeouts and result classes",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-17"
+      ],
+      "covers": [
+        "SC-04",
+        "SC-20",
+        "SC-32",
+        "FR-EHR-03"
+      ],
+      "depends_on": [
+        "T-209",
+        "T-213"
+      ],
+      "size": "L",
+      "done_when": "Tests: API calls stop at 2 s without retry, worker calls at 10 s; a write timeout is reported as unknown, never as failed; a record of another patient stops the job; protected records are dropped on arrival; versions carry their mark for both clients, and a missing mark is 503 in the API and no write in the worker; an error, timeout or incomplete list is never read as a removed record. One comparison function, used by every later path, has a test for each row of the HLSA 6.2 table: marked as protected; missing in both reads; back in the second read; no answer to the second read; removed for a stated other reason; an unknown reason counts as none; a replacement link followed to the newest record gives one changed record, a protected replacement counts as protected, and a broken, circular or foreign link is ignored. A record that was not used and is missing in both reads without a stated reason is reported as `something changed`, unnamed (A-38); with a stated other reason it is a named removal. Only an explicit mark asks for the permanent note. The two waits are settings added here with lower bounds: API at least 1 s, worker at least 60 s, tested with a fake clock; the API search always sends filing key and patient",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-216",
+      "title": "Implement token validation and the four roles",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-10"
+      ],
+      "covers": [
+        "FR-AUTH-01",
+        "FR-AUTH-04",
+        "FR-AUTH-05",
+        "FR-AUTH-07",
+        "SC-01",
+        "SC-02",
+        "SC-03"
+      ],
+      "depends_on": [
+        "T-204",
+        "T-206"
+      ],
+      "size": "M",
+      "done_when": "Tests: expired, wrong audience, wrong issuer, unsigned and swapped-key tokens give 401; a token without a role is denied everywhere; sign-in time, method and token ID are available to the approval record; signing keys are refreshed once for an unknown key",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-217",
+      "title": "Implement the live access decision and the identical reply for unknown and forbidden",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-10"
+      ],
+      "covers": [
+        "FR-AUTH-02",
+        "FR-AUTH-03",
+        "FR-AUTH-06",
+        "SC-04",
+        "SC-05",
+        "SC-41"
+      ],
+      "depends_on": [
+        "T-215",
+        "T-216",
+        "T-219"
+      ],
+      "size": "M",
+      "done_when": "Tests compare status, body and headers for unknown and forbidden; no answer from the EHR gives 503 with Retry-After for known and unknown IDs alike; every denial is audited; nothing is cached",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-218",
+      "title": "Build the API application: health, versioned router, problem codes and header rules",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-02"
+      ],
+      "covers": [
+        "getHealth",
+        "SC-07",
+        "NFR-20"
+      ],
+      "depends_on": [
+        "T-204",
+        "T-206"
+      ],
+      "size": "M",
+      "done_when": "getHealth answers without a token and touches neither EHR, Claude nor database; every problem code of the specification has one definition; no route holds an encounter, patient or record ID; no cross-origin header is sent",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-219",
+      "title": "Write audit events in the caller's transaction",
+      "epic": "E07",
+      "milestone": "M1",
+      "components": [
+        "C-18"
+      ],
+      "covers": [
+        "FR-AUD-01",
+        "SC-23"
+      ],
+      "depends_on": [
+        "T-209"
+      ],
+      "size": "M",
+      "done_when": "A failing audit insert rolls back the action and gives 503; status polls give one event per user, job and state; reads and denials give one event each",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-220",
+      "title": "Implement requestSummary with eligibility, one open job per encounter and stored idempotency keys",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "requestSummary",
+        "FR-REQ-01",
+        "FR-REQ-02",
+        "FR-REQ-03",
+        "FR-REQ-04",
+        "FR-REQ-06",
+        "SC-05",
+        "SC-30"
+      ],
+      "depends_on": [
+        "T-217",
+        "T-218",
+        "T-219"
+      ],
+      "size": "L",
+      "done_when": "Five parallel requests with one key create one job; the same key with another encounter gives 409; stored bodies are a keyed hash only; age and state reasons appear only after access is confirmed; a failed commit gives 503 and no job ID",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-221",
+      "title": "Implement getSummaryJob with the reduced status view",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "getSummaryJob",
+        "FR-REQ-05",
+        "FR-AUTH-08",
+        "SC-06"
+      ],
+      "depends_on": [
+        "T-220"
+      ],
+      "size": "M",
+      "done_when": "Requester and approver get the state with the EHR down; any other clinician gets 503 then, and the identical 404 without access; the body holds no encounter ID, flag or notice, and gives the general reason only",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-222",
+      "title": "Implement the Claude adapter: one streamed attempt, total time limit, error classes and one retry layer",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-16"
+      ],
+      "covers": [
+        "FR-RES-01",
+        "FR-RES-02",
+        "FR-DRAFT-07",
+        "SC-36",
+        "SC-12",
+        "SC-11",
+        "SC-33",
+        "SC-35"
+      ],
+      "depends_on": [
+        "T-205",
+        "T-206",
+        "T-209"
+      ],
+      "size": "L",
+      "done_when": "Against a local stub with SDK retries off: 529 then success makes exactly 2 calls; always 529 makes exactly 5; a 20 s retry-after is respected; a stream that keeps sending pings still stops at 120 s in total; an error event inside a stream, a dropped stream, refusal, max_tokens and schema_enforcement_failed never yield a draft. Every captured request, retries included, carries `inference_geo` us and a listed model that is not a Covered Model. The client gets its credentials, base URL and `open_telemetry=False` in code, tested with other values in the environment",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-223",
+      "title": "Implement the release manifest, versioned prompt and schema files, and the start-up check",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-09"
+      ],
+      "covers": [
+        "FR-DRAFT-06",
+        "SC-14",
+        "SC-34"
+      ],
+      "depends_on": [
+        "T-206"
+      ],
+      "size": "M",
+      "done_when": "Start-up fails for an unlisted model, prompt, schema or setting, for a fallback without a pass, and for the stub manifest in pre-prod or prod; prompt files are checked by hash",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-224",
+      "title": "Build the worker: claim, lease renewal, separate drafting and filing slots, heartbeat and clean shutdown",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-03"
+      ],
+      "covers": [
+        "FR-RES-04",
+        "NFR-05",
+        "SC-10",
+        "SC-21"
+      ],
+      "depends_on": [
+        "T-207",
+        "T-209"
+      ],
+      "size": "L",
+      "done_when": "Tests with a fake clock: a killed worker's job resumes on another; full drafting slots do not delay filing; shutdown returns leases; the worker opens no port; claiming a filing sets the lease only, and the job stays approved. The store port gets claim, renew and release, with contract tests that pass in memory. The database part is a new file V004, because V001 to V003 are not reopened: lease owner, lease end and next-try time on jobs, an index for claiming, and the right for the worker only to update these columns. It is additive, passes the text checks, and stays `written, not verified` until T-212",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-225",
+      "title": "Build the drafting pipeline: read, match patient, limit size, draft, validate and save version 1",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-13"
+      ],
+      "covers": [
+        "FR-DRAFT-01",
+        "FR-DRAFT-02",
+        "FR-DRAFT-04",
+        "FR-DRAFT-10",
+        "FR-AUD-02",
+        "NFR-14",
+        "SC-19"
+      ],
+      "depends_on": [
+        "T-215",
+        "T-222",
+        "T-223",
+        "T-224",
+        "T-219"
+      ],
+      "size": "L",
+      "done_when": "Tests: data at the limit drafts and one unit over fails with no Claude call; a foreign record fails the job and alerts; identity fields are written by code and are absent from the Claude request; draft, provenance and state are saved in one commit; provenance lists the ID and version of every record sent to Claude, which is what `used in the draft` means later",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-226",
+      "title": "Implement getSummary with review label, sources, content hash and a record of who received which version",
+      "epic": "E05",
+      "milestone": "M1",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "getSummary",
+        "FR-REV-01",
+        "SC-15",
+        "SC-19"
+      ],
+      "depends_on": [
+        "T-208",
+        "T-217",
+        "T-225"
+      ],
+      "size": "M",
+      "done_when": "The reply carries the label, patient identity, cited source text and content hash; the read is audited and marks that version as received by this user; finished or deleted text gives the specified 409 or 410; new_draft_required is in the reply, and stays false until T-255 computes it",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-227",
+      "title": "Implement approveSummary with version, hash, encounter and received-version checks and the approval record",
+      "epic": "E05",
+      "milestone": "M1",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "approveSummary",
+        "FR-REV-03",
+        "FR-REV-04",
+        "FR-REV-09",
+        "FR-REV-11",
+        "FR-AUTH-04",
+        "SC-15",
+        "SC-17",
+        "SC-19"
+      ],
+      "depends_on": [
+        "T-208",
+        "T-226"
+      ],
+      "size": "L",
+      "done_when": "Wrong hash, wrong encounter, stale version, version never received and missing signing role are each refused in the specified order and audited; approval record, filing row, the state approved and audit commit together or not at all, and the approval never sets filing; until T-247 any flag blocks approval",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-228",
+      "title": "Implement filing: check hashes, search, record the attempt, write once and confirm",
+      "epic": "E06",
+      "milestone": "M1",
+      "components": [
+        "C-15"
+      ],
+      "covers": [
+        "FR-EHR-01",
+        "FR-EHR-02",
+        "FR-EHR-04",
+        "FR-EHR-06",
+        "FR-EHR-07",
+        "FR-EHR-08",
+        "FR-DRAFT-12",
+        "SC-20",
+        "SC-22",
+        "SC-25"
+      ],
+      "depends_on": [
+        "T-214",
+        "T-215",
+        "T-224",
+        "T-227"
+      ],
+      "size": "L",
+      "done_when": "Altered text or approval record is not sent and alerts; before every write the worker searches, then compares the used records with the function of T-215. A newly approved job stays approved while it is claimed, compared and searched; the one commit that records attempt started also moves it to filing, just before the write, and a test finds no job in filing without an attempt row, except after file again or a replay. Exactly one matching copy at the first search: approved goes to filed with no filing attempt. No copy and a used record protected: note set, nothing written, and approved goes straight to filing failed. No copy and a used record missing in two reads at least 60 s apart, with the lease kept and nothing written between them: nothing written, filing failed with the exact reason `used record missing`, and no note. Both show filing_check_failed. If the record is back, all steps before the write start again, search included; if the second read gives no answer the worker retries later; after a crash both reads are done again. A used record removed for a stated other reason does not stop the write. A test runs the missing case at the first write, at a retry after an unknown result and after a crash, and fails if any write skips the comparison; if a copy exists the job is filed and the privacy officer is alerted; a missing mark means no write; the key is the same on every attempt; no write starts unless lease and send-until exceed the write timeout; the stored text equals the approved text byte for byte, with approver, time and marker beside it",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-229",
+      "title": "Handle unknown filing results: settle window, reconcile, send-until limit and filing failed",
+      "epic": "E06",
+      "milestone": "M1",
+      "components": [
+        "C-15"
+      ],
+      "covers": [
+        "FR-EHR-03",
+        "FR-EHR-05",
+        "FR-RES-07",
+        "NFR-08"
+      ],
+      "depends_on": [
+        "T-228"
+      ],
+      "size": "L",
+      "done_when": "Each row of the search-result table in HLSA 6.3 has a test; several copies or another hash store the copy-conflict fact and move the job, from approved too, to filing failed; if the EHR does not answer the search, an approved job stays approved and the search is repeated, and once send-until has passed (24 hours after approval) it becomes filing failed with no attempt row; a crash at every step between attempt started and filed leaves one document; with no reliable search and no keys nothing is written twice and the job becomes filing failed; a 2-hour outage files by itself and 24 hours ends in filing failed",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-230",
+      "title": "Continue one trace per job across API, worker and retries, and log events by ID only",
+      "epic": "E08",
+      "milestone": "M1",
+      "components": [
+        "C-07"
+      ],
+      "covers": [
+        "FR-AUD-04",
+        "NFR-16",
+        "FR-AUD-03",
+        "FR-AUTH-08"
+      ],
+      "depends_on": [
+        "T-205",
+        "T-218",
+        "T-224"
+      ],
+      "size": "M",
+      "done_when": "Spans go through a port of our own, so all but the last check runs here without the OpenTelemetry SDK. With an in-memory recorder, a job retried twice on two workers has one trace with every step of HLSA 13.1; a 15 s EHR read shows as about 15 s; filing after a long wait is linked to the same job; an exporter failure does not stop a job; logs and spans carry the general reason only. The SDK adapter behind the port is tested once T-203 has installed the SDK, and is `written, not verified` until then",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "uv"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-231",
+      "title": "Wire adapters and provide local entry points for API, worker, stand-in EHR and stubbed Claude",
+      "epic": "E01",
+      "milestone": "M1",
+      "components": [
+        "C-02",
+        "C-03"
+      ],
+      "covers": [
+        "NFR-18",
+        "SC-34"
+      ],
+      "depends_on": [
+        "T-220",
+        "T-221",
+        "T-226",
+        "T-227",
+        "T-229",
+        "T-230"
+      ],
+      "size": "M",
+      "done_when": "`python -m discharge_summary_service.local` starts API and worker in one process on port 8000 with the in-memory store, and the stand-in EHR, a token stub and a Claude stub as separate local processes, with no Docker, key or paid call; with DS_DATABASE_URL the API and worker run as separate processes. Every process of this app starts through `startup.start()`, and uvicorn gets `log_config=None`, because its own set-up would replace our handlers. A test starts the real server, sends a request with a planted value in the URL, finds it in no output, and finds `logging_problems` empty afterwards",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-232",
+      "title": "Test the whole path offline and in process, exactly once, with faults",
+      "epic": "E09",
+      "milestone": "M1",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "FR-EHR-02",
+        "FR-RES-04",
+        "NFR-08",
+        "NFR-18",
+        "C-08"
+      ],
+      "depends_on": [
+        "T-211",
+        "T-231"
+      ],
+      "size": "L",
+      "done_when": "The EXIT-M1 test runs with no network, Docker or key; variants: lost reply, crash after write, ignored keys, process restart (PostgreSQL only, otherwise it skips and says so), a used record missing before the first write and before a retry, and the moves out of approved without a write: one matching copy, conflicting copies, and no answer for 24 hours; the same tests run on PostgreSQL when a database is given; the T-234 grant matrix has rows for V004",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-233",
+      "title": "Contract-test the M1 operations against the OpenAPI file",
+      "epic": "E09",
+      "milestone": "M1",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-20",
+        "SC-07",
+        "requestSummary",
+        "getSummaryJob",
+        "getSummary",
+        "approveSummary",
+        "getHealth"
+      ],
+      "depends_on": [
+        "T-211",
+        "T-231"
+      ],
+      "size": "M",
+      "done_when": "Every documented status of the five operations is produced and matches its schema, over HTTP and without importing the app; with BASE_URL set to the server of T-231 nothing skips",
+      "owner_skill": "ai-tester",
+      "folder": "qe/e2e/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-240",
+      "title": "Check that every statement cites a real source record and that all sections are present",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "FR-DRAFT-03",
+        "FR-DRAFT-02",
+        "SC-13"
+      ],
+      "depends_on": [
+        "T-225"
+      ],
+      "size": "M",
+      "done_when": "A statement without a reference, or with one that does not resolve, is flagged unsupported; a missing section rejects the draft",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-241",
+      "title": "Compare medications, doses, allergies and identifiers in both directions",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "FR-DRAFT-05",
+        "SC-13"
+      ],
+      "depends_on": [
+        "T-240"
+      ],
+      "size": "L",
+      "done_when": "Table tests for wrong, extra and missing facts of each kind, with unit and spelling variants; 50 mg against 25 mg shows both values; a matching draft raises no flag",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-242",
+      "title": "Compare diagnoses and procedures, and flag all of them when the EHR gives no list",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "FR-DRAFT-05",
+        "SC-13"
+      ],
+      "depends_on": [
+        "T-240"
+      ],
+      "size": "M",
+      "done_when": "Tests for invented, omitted and matching items, and for an EHR without lists",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-243",
+      "title": "Withhold protected records, separate notes from instructions and list pending results",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-13"
+      ],
+      "covers": [
+        "FR-DRAFT-08",
+        "FR-DRAFT-09",
+        "FR-DRAFT-11",
+        "SC-11",
+        "SC-20",
+        "NFR-14"
+      ],
+      "depends_on": [
+        "T-225"
+      ],
+      "size": "M",
+      "done_when": "The captured Claude request contains no protected record, no tool and no access rule; the notice appears only when something was withheld; pending results are listed or the section reads None pending",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-244",
+      "title": "Complete the prompt and output schema for every section of requirements 7.2",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-09",
+        "C-13"
+      ],
+      "covers": [
+        "FR-DRAFT-02",
+        "FR-DRAFT-04",
+        "SC-12"
+      ],
+      "depends_on": [
+        "T-223",
+        "T-240"
+      ],
+      "size": "M",
+      "done_when": "The schema holds no patient data and has all keys required; markup and control characters are refused; empty sections read Not documented; prompt and schema have a new version and hash in the manifest",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-245",
+      "title": "Add the fallback model, retry rounds, the 30-minute limit and the spend-cap stop",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-16",
+        "C-13"
+      ],
+      "covers": [
+        "FR-RES-01",
+        "FR-RES-03",
+        "FR-RES-05"
+      ],
+      "depends_on": [
+        "T-222",
+        "T-224",
+        "T-225"
+      ],
+      "size": "L",
+      "done_when": "Primary always 529 gives 5 calls then the fallback, named in draft and provenance; recovery after 10 minutes finishes waiting jobs; at 30 minutes the job is failed with the manual instruction; a spend-cap reply makes no further call on either model and alerts; 50 simultaneous failures retry at spread times",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-246",
+      "title": "Record tokens and cost per attempt and enforce the daily token budget",
+      "epic": "E04",
+      "milestone": "M2",
+      "components": [
+        "C-16"
+      ],
+      "covers": [
+        "NFR-21",
+        "SC-36"
+      ],
+      "depends_on": [
+        "T-222"
+      ],
+      "size": "S",
+      "done_when": "Cost matches a hand calculation from a versioned price table; the alert event is raised once at 80% of the budget",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-247",
+      "title": "Complete approval with a decision for every flag and acknowledged source changes",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "approveSummary",
+        "FR-REV-06",
+        "FR-REV-07",
+        "FR-REV-11",
+        "FR-DRAFT-12",
+        "SC-15",
+        "SC-18",
+        "SC-20"
+      ],
+      "depends_on": [
+        "T-227",
+        "T-241",
+        "T-242",
+        "T-255"
+      ],
+      "size": "L",
+      "done_when": "A missing flag decision is refused and named; changed data gives 409 with the exact change set; a second change after acknowledgement is refused again; a record that was not used and is missing in both reads, with no reason stated, is not named; the clinician is told only that something changed and can acknowledge it, and it is stored in the approval record like a protected change (A-38), while one removed for a stated other reason is listed; an added protected record can be acknowledged but is reported without ID or category, and is in the stored change set; a used record that became protected refuses approval as new draft required, with no acknowledge option, and the job stays draft ready; the code is NEW_DRAFT_REQUIRED, checked after the state and before the version; a used record missing in two reads in the same request, at least 1 s apart, gives the same refusal but no note, so approval works again if the record returns unmarked, after any content change is acknowledged; with the note set, approval stays refused even if the EHR later returns the record unmarked or stops returning it; one removed for a stated other reason is a normal change of kind removed, and one linked to an unprotected replacement is a single change of kind changed, and both can be acknowledged; a protected replacement refuses for good; the database does not refuse a missing record, so a test proves that the code does; the audit event of every refusal shows RULE_NOT_MET, with the exact reason only in the database; a record sent to Claude but cited nowhere counts as used (A-36), and one never sent does not block; for a record that is no longer returned the clinician is told only that a used record is no longer available; an EHR error gives try again and changes nothing; every decision is in the approval record and audited",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-248",
+      "title": "Implement saveSummaryEdit with version check and a new run of the checker",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "saveSummaryEdit",
+        "FR-REV-02",
+        "FR-REV-09",
+        "FR-DRAFT-05",
+        "FR-DRAFT-12"
+      ],
+      "depends_on": [
+        "T-226",
+        "T-241",
+        "T-242",
+        "T-255"
+      ],
+      "size": "M",
+      "done_when": "Version 1 stays readable after version 2; a stale base gives 409 with the current version number; an edited dose is flagged again; the editor counts as having received the new version; edits after approval, or when a used record is or once was marked as protected, or is missing in two reads in the same request at least 1 s apart (NEW_DRAFT_REQUIRED, checked before the version), are refused; a missing record sets no note, and editing works again if it returns unmarked; no answer to the second read gives 503 and saves nothing",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-249",
+      "title": "Implement rejectSummary with a reason category",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "rejectSummary",
+        "FR-REV-05",
+        "FR-DRAFT-12"
+      ],
+      "depends_on": [
+        "T-226"
+      ],
+      "size": "S",
+      "done_when": "A missing reason is refused; after rejection nothing is filed and the encounter can be requested again; this also works for a draft whose used record became protected, and the new draft leaves that record out",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-250",
+      "title": "Build the maintenance scheduler and expire drafts after 7 days",
+      "epic": "E07",
+      "milestone": "M2",
+      "components": [
+        "C-19"
+      ],
+      "covers": [
+        "FR-REV-08",
+        "FR-RES-05"
+      ],
+      "depends_on": [
+        "T-224"
+      ],
+      "size": "M",
+      "done_when": "With a fake clock a draft expires just after 7 days and not before; two workers run each task once; approval and expiry at the same moment have one winner",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-251",
+      "title": "Implement listOwnJobs for requester and approver",
+      "epic": "E03",
+      "milestone": "M2",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "listOwnJobs",
+        "FR-REQ-07",
+        "FR-AUTH-08",
+        "SC-06"
+      ],
+      "depends_on": [
+        "T-221",
+        "T-227"
+      ],
+      "size": "M",
+      "done_when": "Unfinished jobs and jobs of the last 7 days are returned newest first with paging; an old filing failed job is present; works with the EHR down; holds no clinical field, and gives the general reason only",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-252",
+      "title": "Enforce request, read and staff-lookup limits per caller, and body and text sizes",
+      "epic": "E03",
+      "milestone": "M2",
+      "components": [
+        "C-02",
+        "C-11"
+      ],
+      "covers": [
+        "FR-REQ-08",
+        "SC-08"
+      ],
+      "depends_on": [
+        "T-220",
+        "T-248"
+      ],
+      "size": "M",
+      "done_when": "The 21st new request in 10 minutes gives 429 with a retry time and no job; limits hold across two API processes that share the database; 1 MB edits, 256 KB bodies and 4,000-character statements are checked at the boundary",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-253",
+      "title": "Test the acceptance criteria of drafting, review, requests and Claude failures",
+      "epic": "E09",
+      "milestone": "M2",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "FR-DRAFT-01..13",
+        "FR-REV-01..09",
+        "FR-REV-11",
+        "FR-REQ-01..08",
+        "FR-RES-01..03",
+        "FR-RES-05",
+        "listOwnJobs",
+        "saveSummaryEdit",
+        "rejectSummary",
+        "approveSummary"
+      ],
+      "depends_on": [
+        "T-232",
+        "T-233",
+        "T-243",
+        "T-244",
+        "T-245",
+        "T-247",
+        "T-248",
+        "T-249",
+        "T-250",
+        "T-251",
+        "T-252",
+        "T-255"
+      ],
+      "size": "L",
+      "done_when": "Each criterion in plan section 10.3 marked M2 has a passing test; the three new operations and the completed approval pass contract tests; read, edit and approval are each tested with a used record that is protected, missing, missing for one read only, missing and later returned unmarked, marked and later returned unmarked, without an answer to the second read, removed for a stated reason, and replaced; the note is found set only for an explicit mark; approval is also tested with an unused record that goes missing, without and with a stated reason; a section emptied by hiding is tested too",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service, qe/e2e/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-254",
+      "title": "Write the EHR contract suite that any EHR must pass",
+      "epic": "E09",
+      "milestone": "M2",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-18",
+        "SC-32"
+      ],
+      "depends_on": [
+        "T-214",
+        "T-215",
+        "T-211"
+      ],
+      "size": "M",
+      "done_when": "One suite, given a base URL, proves access decision, header, records, versions with protection marks, search, filing, key handling, search delay and scopes, and shows how the EHR reports a record that became protected and one that was removed; it passes on the stand-in and reports the two ability settings it proved",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-255",
+      "title": "Compare protection marks on every read and hide a newly protected record and the statements that cite it",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-12"
+      ],
+      "covers": [
+        "getSummary",
+        "FR-DRAFT-13",
+        "FR-DRAFT-12",
+        "SC-20"
+      ],
+      "depends_on": [
+        "T-213",
+        "T-226",
+        "T-240"
+      ],
+      "size": "M",
+      "done_when": "With 10 statements of which 2 cite the record, the record text and those 2 are hidden, 8 are shown and the reply says that a new draft is required; the same holds for an approved text in filing failed; text typed without a reference stays visible; the note is set on the job once and never cleared; only an explicit mark sets it, and once it is set a new draft stays required even if the EHR later returns the record unmarked or stops returning it; a record missing in two reads in the same request, at least 1 s apart, is hidden in the same way without the note, and the text is shown again if a later read finds the record unmarked; if the second read gives no answer the reply is 503; for a record sent to Claude but not cited, a new draft is required although nothing is hidden; new_draft_required is true in both cases; a section whose statements are all hidden is empty and the reply marks it as hidden through new_draft_required, tested apart from a section that reads Not documented, so that it is never presented as no data; flags about hidden statements are left out; a used record removed for a stated other reason, or replaced by an unprotected one, hides nothing; a record that was not used changes nothing; a missing mark gives 503; the stored text stays until normal deletion",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-260",
+      "title": "Implement settleFailedFiling: file again, filed by hand or not needed",
+      "epic": "E06",
+      "milestone": "M3",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "settleFailedFiling",
+        "FR-EHR-09",
+        "FR-REV-06",
+        "FR-RES-07",
+        "FR-RES-09",
+        "FR-DRAFT-12",
+        "FR-AUTH-04",
+        "SC-31",
+        "SC-18",
+        "SC-26"
+      ],
+      "depends_on": [
+        "T-229",
+        "T-247"
+      ],
+      "size": "L",
+      "done_when": "Each criterion of FR-EHR-09 passes; one matching copy ends in filed whatever was chosen; conflicting copies store the conflict fact and accept only filed by hand (UD-6); a used record that became protected refuses file again with no acknowledge option, while not needed and filed by hand work; lost text refuses file again; a used record missing in two reads in the same request, at least 1 s apart, refuses file again too and sets no note, and file again is accepted once the record returns unmarked, after any content change is acknowledged; with the note set it stays refused; no answer to the second read gives 503 and changes nothing; if several refusals apply the order is EHR_COPY_CONFLICT, SUMMARY_TEXT_LOST, NEW_DRAFT_REQUIRED, SOURCE_CHANGED; of two parallel decisions one wins and the other gets 409; file again sets now plus 24 hours",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-261",
+      "title": "Implement replayJob for failed drafts",
+      "epic": "E06",
+      "milestone": "M3",
+      "components": [
+        "C-11",
+        "C-13"
+      ],
+      "covers": [
+        "replayJob",
+        "FR-RES-06",
+        "FR-RES-08",
+        "SC-26"
+      ],
+      "depends_on": [
+        "T-245",
+        "T-252"
+      ],
+      "size": "M",
+      "done_when": "Only an operator may replay; a newer job for the encounter refuses it; the worker checks the requester's access before reading anything; the filing key is unchanged and a new 30-minute limit applies",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-262",
+      "title": "Add operator replay of failed filings behind a switch, off by default, and the may-be-sent-until time",
+      "epic": "E06",
+      "milestone": "M3",
+      "components": [
+        "C-11",
+        "C-15"
+      ],
+      "covers": [
+        "replayJob",
+        "FR-RES-06",
+        "FR-RES-07",
+        "SC-47",
+        "SC-26"
+      ],
+      "depends_on": [
+        "T-260",
+        "T-261"
+      ],
+      "size": "M",
+      "done_when": "With default settings the reply is FILING_REPLAY_DISABLED and the job is unchanged; prod refuses to start with the switch on (UD-7); with it on in test, 71 hours is sent, 73 is refused and sending stops at 72; status shows until when a filing may be sent",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-263",
+      "title": "Raise the 7-day reminder and close unsettled filings after 30 days",
+      "epic": "E06",
+      "milestone": "M3",
+      "components": [
+        "C-19"
+      ],
+      "covers": [
+        "FR-EHR-10",
+        "FR-EHR-11",
+        "SC-31"
+      ],
+      "depends_on": [
+        "T-250",
+        "T-260"
+      ],
+      "size": "L",
+      "done_when": "With a fake clock each criterion of FR-EHR-10 and 11 passes: no copy closes, one copy becomes filed, conflicting copies wait for a clinician even after day 30 and alert (UD-6), an unanswered search waits and alerts, day 30 counts from the first failure; a search that is not proven reliable never closes the job",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-264",
+      "title": "Implement placeLegalHold and liftLegalHold with several holds per job",
+      "epic": "E07",
+      "milestone": "M3",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "placeLegalHold",
+        "liftLegalHold",
+        "FR-AUD-07",
+        "FR-AUTH-07",
+        "SC-46"
+      ],
+      "depends_on": [
+        "T-219",
+        "T-218"
+      ],
+      "size": "L",
+      "done_when": "Only compliance may place or lift; each hold has a random ID and a reason category; lifting one of two keeps the other; a lift alerts the privacy officer; a new hold within 12 hours prevents deletion and closing; a hold lifted twice gives LEGAL_HOLD_ENDED",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-265",
+      "title": "Delete content 30 days after a job finishes, except under a legal hold",
+      "epic": "E07",
+      "milestone": "M3",
+      "components": [
+        "C-19"
+      ],
+      "covers": [
+        "FR-AUD-05",
+        "SC-30",
+        "SC-46"
+      ],
+      "depends_on": [
+        "T-250",
+        "T-264",
+        "T-212"
+      ],
+      "size": "M",
+      "done_when": "Day 29 keeps and day 31 deletes text, snapshot and flag values, while audit, approval and provenance stay; after the last lift content past its date goes between 12 and 24 hours; a hold placed during the run wins; deletion works only through the retention routine",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-266",
+      "title": "Archive audit, approvals, settlements and holds as chained write-once batches and compare them daily",
+      "epic": "E07",
+      "milestone": "M3",
+      "components": [
+        "C-05",
+        "C-19"
+      ],
+      "covers": [
+        "SC-24",
+        "SC-30",
+        "NFR-15",
+        "FR-AUD-01",
+        "FR-RES-09"
+      ],
+      "depends_on": [
+        "T-219",
+        "T-264"
+      ],
+      "size": "L",
+      "done_when": "Batches every 5 minutes; every job is archived from its creation, unapproved ones included, with encounter ID, requester, filing key, last state and first-failure time; approval records include the random value, so that the record hash can be checked after a restore; a changed, missing or reordered batch is found; the daily check reports a row that differs; the S3 adapter sends the KMS key, retain-until date and lock mode on every object; an alert is raised after 1 hour of delay",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "uv"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-267",
+      "title": "Implement listJobAuditEvents and getJobProvenance",
+      "epic": "E07",
+      "milestone": "M3",
+      "components": [
+        "C-18"
+      ],
+      "covers": [
+        "listJobAuditEvents",
+        "getJobProvenance",
+        "FR-AUD-01",
+        "FR-AUD-02",
+        "FR-AUTH-07",
+        "FR-AUTH-08",
+        "SC-17",
+        "SC-20"
+      ],
+      "depends_on": [
+        "T-226",
+        "T-247",
+        "T-260"
+      ],
+      "size": "M",
+      "done_when": "Replies show versions, record IDs, flag kinds and decisions, acknowledged changes, sign-in evidence, record hash and settlement search result; no draft text; an approval with only protected changes, one with only an unnamed missing unused record (A-38) and one with none give the same reply apart from IDs, times and hashes; every refusal shows RULE_NOT_MET, whatever the exact reason; the random value is in no reply; each lookup is audited; an unknown job says that no record exists",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-268",
+      "title": "Implement getOperatorJob without patient or encounter ID",
+      "epic": "E03",
+      "milestone": "M3",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "getOperatorJob",
+        "FR-AUTH-05",
+        "FR-AUTH-08"
+      ],
+      "depends_on": [
+        "T-221"
+      ],
+      "size": "S",
+      "done_when": "The reply holds job ID, state, times and general reason only; a clinician or compliance token gets 403; a planted encounter ID appears nowhere",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-269",
+      "title": "Emit metrics and alert events for jobs, queue, archive, spend and security",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "C-07",
+        "C-19"
+      ],
+      "covers": [
+        "FR-AUD-06",
+        "FR-AUTH-08",
+        "NFR-16",
+        "SC-42",
+        "NFR-01"
+      ],
+      "depends_on": [
+        "T-230",
+        "T-246",
+        "T-260",
+        "T-263",
+        "T-264"
+      ],
+      "size": "M",
+      "done_when": "Each alert row of HLSA 13.3 has an event with job ID and step and no other data; a filing stopped by a protected record looks like any other filing failure to operations, and only the privacy officer's alert says why; repeated failures in an outage are grouped; both availability measures are computed from metrics",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-270",
+      "title": "Build the restore comparison tool and the search-only start mode",
+      "epic": "E07",
+      "milestone": "M3",
+      "components": [
+        "C-04",
+        "C-05",
+        "C-19"
+      ],
+      "covers": [
+        "SC-30",
+        "SC-40",
+        "NFR-07",
+        "FR-EHR-02",
+        "FR-RES-09"
+      ],
+      "depends_on": [
+        "T-266",
+        "T-263",
+        "T-229"
+      ],
+      "size": "L",
+      "done_when": "The tool follows HLSA 7.3 in order and stops for the reviewer's confirmation of active holds; an approval after the restore point keeps its filing key; a copy in the EHR becomes filed; an approved job without text becomes filing failed and still blocks its encounter; a job never approved becomes failed with the reason text lost, so that a new request works; a job that had ended keeps its state; only unfinished or failed jobs are moved, by the closed list of HLSA 7.3; a job that has an approval may only become filing failed, filed, filed by hand, not needed or closed, never rejected, expired, cancelled or failed, and if the archive shows such a state for an approved job the tool stops for a person; filed by hand, not needed and closed are restored with their settlement row, its original time, and for closed the archived first-failure and closing times; no new closure is made; a closed job under a hold keeps its content; the batch chain and the record hash are checked first and a failure stops the tool, naming only the job; approval record, settlement, move and audit event are one commit, and the event names the archive entry; an approved job whose text survived becomes filing failed for a clinician; re-created jobs have content status lost; documents from the 5 minutes the archive may lack are looked for in the EHR or listed for a manual check; the tool uses the restore login only; a dry run changes nothing",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-271",
+      "title": "Test planted markers through every log, trace, metric, alert and error reply",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "SC-29",
+        "SC-27",
+        "SC-28",
+        "FR-AUD-03",
+        "FR-AUTH-08",
+        "NFR-11"
+      ],
+      "depends_on": [
+        "T-253",
+        "T-269",
+        "T-266"
+      ],
+      "size": "L",
+      "done_when": "Markers in names, birth dates, record numbers, encounter IDs and notes appear in no output of API, worker, stand-in calls or database log, with forced failures of each and the root logger at INFO and at DEBUG; the exact reasons for protected records are planted markers too, and appear in no log, trace, metric, status reply or operations alert; the test fails when the httpx or the httpx2 level is lowered on purpose",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-272",
+      "title": "Run the 1,000-job fault test with lost replies, crashes and both key modes",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-08",
+        "SC-25",
+        "FR-EHR-02",
+        "FR-RES-04",
+        "FR-REQ-02"
+      ],
+      "depends_on": [
+        "T-232",
+        "T-260"
+      ],
+      "size": "M",
+      "done_when": "1,000 approvals with 10% lost replies and random worker kills give exactly 1,000 documents in both key modes; 100 acknowledged requests survive a restart; seed and counts are printed",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-273",
+      "title": "Test the acceptance criteria of access, filing, settlement, replay, holds, audit and retention",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "FR-AUTH-01..08",
+        "FR-EHR-01..11",
+        "FR-RES-04",
+        "FR-RES-06..09",
+        "FR-DRAFT-12",
+        "FR-AUD-01..07",
+        "settleFailedFiling",
+        "replayJob",
+        "getOperatorJob",
+        "listJobAuditEvents",
+        "getJobProvenance",
+        "placeLegalHold",
+        "liftLegalHold"
+      ],
+      "depends_on": [
+        "T-253",
+        "T-262",
+        "T-263",
+        "T-265",
+        "T-267",
+        "T-268",
+        "T-269",
+        "T-270"
+      ],
+      "size": "L",
+      "done_when": "Each criterion in plan section 10.3 marked M3 has a passing test; the seven new operations pass contract tests; the order of settlement refusals is tested with all of them true, and file again, and each write after it or after an operator replay, are tested with a used record that is protected, missing, back in the second read, returned unmarked later, and removed for a stated reason",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service, qe/e2e/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-274",
+      "title": "Test every role against every operation and every database login against every table",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "SC-03",
+        "SC-21",
+        "SC-23",
+        "SC-41",
+        "FR-AUTH-05"
+      ],
+      "depends_on": [
+        "T-273",
+        "T-212"
+      ],
+      "size": "M",
+      "done_when": "A full matrix: 16 operations by 5 token kinds; the T-234 grant tests still pass on the final schema, and each table added since has rows in the matrix; 100 polls in one state give one row",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-275",
+      "title": "Rehearse a restore with a hold, a settlement and an approval made after the restore point",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "SC-30",
+        "SC-40",
+        "NFR-07",
+        "FR-RES-09"
+      ],
+      "depends_on": [
+        "T-270",
+        "T-272"
+      ],
+      "size": "M",
+      "done_when": "The case set also has an unapproved job missing from the backup and an approved job without text. On a restored local database the tool and a search-only worker end with one EHR document per approval, all holds in force, no deleted text back, and the restore login disabled again",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [
+        "docker",
+        "pg"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-280",
+      "title": "Add the TLS server entry point, probes and Dockerfiles for the service and the stand-in EHR",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "C-02",
+        "C-03",
+        "C-08"
+      ],
+      "covers": [
+        "SC-09",
+        "SC-37",
+        "SC-34"
+      ],
+      "depends_on": [
+        "T-231",
+        "T-270"
+      ],
+      "size": "M",
+      "done_when": "The service refuses plain HTTP outside local; uvicorn starts with `log_config=None` in the server entry point and so in the container, and a test of the started server shows our handlers unchanged; one image runs API, worker, migration and restore tool as a non-root user; the stand-in's file is not named Dockerfile and its image is refused by the prod profile; merged only together with T-281 to T-283",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service, apps/ehr-simulator",
+      "needs": [
+        "docker"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-281",
+      "title": "Build the local Compose stack with PostgreSQL, stand-in EHR, token stub, Claude stub and log settings",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "NFR-18",
+        "SC-28"
+      ],
+      "depends_on": [
+        "T-280"
+      ],
+      "size": "M",
+      "done_when": "The database runs `db/bootstrap.sql` first and the migrations run as ds_migration; `docker compose up` reaches healthy and the e2e suite passes against it over HTTPS with no key; `SHOW` on its PostgreSQL gives the four log settings",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/discharge-summary-service/local",
+      "needs": [
+        "docker"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-282",
+      "title": "Write the Helm chart: API, worker and migration with own identities, HTTPS to pods and network policies",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-01",
+        "C-02",
+        "C-03",
+        "SC-09",
+        "SC-10",
+        "SC-33",
+        "SC-39",
+        "NFR-10"
+      ],
+      "depends_on": [
+        "T-280"
+      ],
+      "size": "L",
+      "done_when": "`helm template` for all environments passes policy checks: separate service accounts and logins, the migration job as ds_migration, no uvicorn log option in any command, worker without inbound traffic, HTTPS back end, read-only file system, projected Claude identity token on the worker only, at least 2 API pods during updates",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/discharge-summary-service/chart",
+      "needs": [
+        "helm",
+        "docker"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-283",
+      "title": "Add values and infra files for dev, test, pre-prod and prod, the Argo CD entries and the non-prod stand-in EHR",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-08",
+        "SC-34",
+        "SC-47",
+        "NFR-19"
+      ],
+      "depends_on": [
+        "T-282",
+        "T-285"
+      ],
+      "size": "M",
+      "done_when": "`check_devops.py --all-apps` passes; prod values hold no stand-in, no stub manifest and filing replay off; merchandising and invoice output is unchanged",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/discharge-summary-service, deploy/argocd",
+      "needs": [
+        "helm"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-284",
+      "title": "Write the Terraform module service-app: roles, logins, KMS keys, audit bucket and alarms for this shape of app",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-04",
+        "C-05",
+        "C-06",
+        "SC-21",
+        "SC-32",
+        "SC-45",
+        "NFR-11",
+        "ADR-12"
+      ],
+      "depends_on": [
+        "T-210",
+        "T-286",
+        "T-287"
+      ],
+      "size": "L",
+      "done_when": "The module documents the one manual step: an administrator runs `db/bootstrap.sql` once per database to create the four roles, before the first migration, and migrations then run as ds_migration; no workload gets the administrator's secret. `terraform validate` and module tests pass: API, worker, migration and restore roles and logins, the restore one disabled, no content bucket, an audit bucket that only the worker role and the enabled restore role can read and decrypt (a policy test refuses the API role and the compliance people's role), one signing key per workload with sign only, AES-256 with a customer-managed key",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform/modules/service-app",
+      "needs": [
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-285",
+      "title": "Wire the new app class into the us roots without entering pipeline_apps, and allow its hosts through the egress list",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-01",
+        "C-05",
+        "SC-10",
+        "SC-24",
+        "NFR-13",
+        "NFR-15"
+      ],
+      "depends_on": [
+        "T-284"
+      ],
+      "size": "M",
+      "done_when": "With a sample infra file of the new class, a plan of each us root shows no change to other apps; an app without the class key behaves as before; the network allows only the named EHR, identity and Claude hosts; the audit bucket is added to `data_event_bucket_arns` of the observability module, which today lists only pipeline apps, so that CloudTrail records each object read and write, and the plan shows it beside the unchanged existing buckets",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform, deploy/*-us/terraform",
+      "needs": [
+        "terraform",
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-286",
+      "title": "Pass the four database log settings, manage the exported log group and set 7-day backups",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-04",
+        "SC-28",
+        "SC-30",
+        "FR-AUD-03"
+      ],
+      "depends_on": [],
+      "size": "M",
+      "done_when": "The plan shows log_parameter_max_length 0, log_parameter_max_length_on_error 0, log_error_verbosity terse and log_min_error_statement panic, plus a log group with retention and key; other apps keep their settings unless they opt in",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform/modules/database",
+      "needs": [
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-287",
+      "title": "Add a lock-mode setting to the storage module and use compliance mode in prod",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-05",
+        "SC-24",
+        "NFR-15"
+      ],
+      "depends_on": [],
+      "size": "S",
+      "done_when": "Prod plans compliance mode, other environments governance; the default for existing buckets is unchanged; a write without the KMS key header is still denied",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform/modules/storage",
+      "needs": [
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-288",
+      "title": "Remove manual, final and copied database snapshots within 7 days",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-30",
+        "FR-AUD-05"
+      ],
+      "depends_on": [
+        "T-284"
+      ],
+      "size": "M",
+      "done_when": "A scheduled job deletes only this service's snapshots older than 7 days and alarms when it fails or is late; tested with a stubbed AWS client",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform/modules/service-app",
+      "needs": [
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-289",
+      "title": "Extend CI: run the service suites when the stand-in changes, add offline path, checks and scans for both apps",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "ci"
+      ],
+      "covers": [
+        "NFR-18",
+        "SC-37",
+        "NFR-19",
+        "NFR-10"
+      ],
+      "depends_on": [
+        "T-232"
+      ],
+      "size": "M",
+      "done_when": "A change under apps/ehr-simulator selects the discharge-summary suites; both apps pass check, offline-unit, dependency audit and image scan; workflow files pass the pin check",
+      "owner_skill": "ai-devops",
+      "folder": ".github",
+      "needs": [
+        "uv",
+        "docker"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-290",
+      "title": "Generalise the evaluation gate so that a release needs a pass for its exact manifest",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "ci"
+      ],
+      "covers": [
+        "C-09",
+        "SC-14",
+        "SC-38",
+        "FR-DRAFT-06"
+      ],
+      "depends_on": [
+        "T-289"
+      ],
+      "size": "M",
+      "done_when": "Script tests: promotion fails without a pass, with a pass for another hash, and with the stub manifest; merchandising promotion behaves as before",
+      "owner_skill": "ai-devops",
+      "folder": ".github/scripts, .github/workflows",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-291",
+      "title": "Create alarms, dashboards and alert routes",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-07",
+        "FR-AUD-06",
+        "NFR-16",
+        "NFR-21",
+        "SC-42"
+      ],
+      "depends_on": [
+        "T-269",
+        "T-284"
+      ],
+      "size": "M",
+      "done_when": "Every alert row of HLSA 13.3 has an alarm or metric filter and a route, hold lifts going to the privacy officer; alarm text holds no identifier other than the job ID",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/discharge-summary-service, deploy/terraform",
+      "needs": [
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-292",
+      "title": "Write runbooks for outages, failed filings, duplicates, PHI exposure, restore and key rotation",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-43",
+        "SC-40",
+        "SC-30",
+        "NFR-17"
+      ],
+      "depends_on": [
+        "T-270",
+        "T-283"
+      ],
+      "size": "M",
+      "done_when": "Each alert links to a runbook; the filing-failed runbook sends every doubt to a clinician; the restore runbook follows HLSA 7.3 and names the comparison command and who enables and disables the restore login; the edge and Claude steps name their owner",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/discharge-summary-service/runbooks",
+      "needs": [],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-293",
+      "title": "Build the load and availability suites with thresholds from the requirements",
+      "epic": "E09",
+      "milestone": "M4",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-01",
+        "NFR-02",
+        "NFR-03",
+        "NFR-04",
+        "NFR-05",
+        "NFR-06",
+        "SC-08"
+      ],
+      "depends_on": [
+        "T-273"
+      ],
+      "size": "M",
+      "done_when": "Locust scenarios for 200 requests per hour with 300 polling clinicians, a 30-request burst and 3 times peak; thresholds come from one file; a reduced run on localhost passes and says that it is not evidence",
+      "owner_skill": "ai-tester",
+      "folder": "qe/nft/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-294",
+      "title": "Build the evaluation harness, scorer and release record for draft quality",
+      "epic": "E09",
+      "milestone": "M4",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "C-09",
+        "NFR-09",
+        "SC-14",
+        "FR-RES-03"
+      ],
+      "depends_on": [
+        "T-253"
+      ],
+      "size": "L",
+      "done_when": "With recorded stub output the harness computes critical errors missed, supported share and flag precision, refuses fewer than 100 judged encounters, and writes a result bound to the manifest hash; no paid call is possible without an explicit flag",
+      "owner_skill": "ai-tester",
+      "folder": "qe/ab-testing/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-295",
+      "title": "Create at least 100 synthetic encounters with expected facts and at least 30 injection cases",
+      "epic": "E09",
+      "milestone": "M4",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-09",
+        "NFR-12",
+        "FR-DRAFT-09",
+        "SC-11"
+      ],
+      "depends_on": [
+        "T-294"
+      ],
+      "size": "L",
+      "done_when": "A check counts at least 100 encounters covering every fact type, missing lists, long and protected records, and 30 injection cases; an automatic scan finds no real names, numbers or dates; drafts of expected facts await clinician review",
+      "owner_skill": "ai-tester",
+      "folder": "qe/ab-testing/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-300",
+      "title": "Deploy to dev and test, and confirm database settings, access rights and network rules on the live system",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-28",
+        "SC-10",
+        "SC-09",
+        "SC-21",
+        "SC-24",
+        "NFR-10"
+      ],
+      "depends_on": [
+        "T-283",
+        "T-285",
+        "T-288",
+        "T-291",
+        "T-292"
+      ],
+      "size": "M",
+      "done_when": "A person applies the approved plan; an administrator runs `db/bootstrap.sql` once, then enables the API, worker and migration logins, and the migration job runs as ds_migration; the e2e suite passes on test; `SHOW` returns the four values; a planted ID in a slow and a failing query is absent from the exported log; a blocked host is refused; an attempt to delete a locked archive object version, and one to shorten its lock, are both refused; a test read of an archive object appears in CloudTrail with the role that read it; the restore login cannot connect",
+      "owner_skill": "person",
+      "folder": "deploy/dev-us, deploy/test-us",
+      "needs": [
+        "person",
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-301",
+      "title": "Set up the Claude organisation: workspaces, federation rule, limits and spend cap",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-33",
+        "SC-35",
+        "SC-36",
+        "NFR-11",
+        "NFR-21"
+      ],
+      "depends_on": [
+        "T-282"
+      ],
+      "size": "S",
+      "done_when": "The worker in test gets a short-lived token with no stored key; the other pods cannot; the returned region is us",
+      "owner_skill": "person",
+      "folder": "Claude Console",
+      "needs": [
+        "person",
+        "cloud",
+        "paid"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-302",
+      "title": "Have clinicians review the expected facts and agree the scoring rules",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-09"
+      ],
+      "depends_on": [
+        "T-295"
+      ],
+      "size": "M",
+      "done_when": "At least two clinicians sign the 100 cases, the list of critical errors and the rule for disagreements",
+      "owner_skill": "person",
+      "folder": "qe/ab-testing/discharge-summary-service",
+      "needs": [
+        "person"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-303",
+      "title": "Run the paid evaluation for primary and fallback, with clinician judgement",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-09",
+        "NFR-12",
+        "FR-RES-03",
+        "NFR-21",
+        "SC-14"
+      ],
+      "depends_on": [
+        "T-302",
+        "T-301"
+      ],
+      "size": "M",
+      "done_when": "A person approves the spend first; both models reach 0 critical errors unflagged, at least 98% supported and 0 injection successes, or the result is recorded as failed; real tokens, cost and latency replace DA-3",
+      "owner_skill": "person",
+      "folder": "qe/ab-testing/discharge-summary-service",
+      "needs": [
+        "person",
+        "paid"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-304",
+      "title": "Release the first real manifest from the passed evaluation",
+      "epic": "E04",
+      "milestone": "M5",
+      "components": [
+        "C-09"
+      ],
+      "covers": [
+        "FR-DRAFT-06",
+        "FR-RES-03",
+        "SC-14"
+      ],
+      "depends_on": [
+        "T-303",
+        "T-290"
+      ],
+      "size": "S",
+      "done_when": "The manifest names model, prompt, schema, settings and route with the evaluation record; the service starts with it and refuses it after any change",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-305",
+      "title": "Run the load, burst and availability tests in the test environment",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-02",
+        "NFR-03",
+        "NFR-04",
+        "NFR-05",
+        "NFR-06",
+        "NFR-01",
+        "NFR-07"
+      ],
+      "depends_on": [
+        "T-300",
+        "T-293"
+      ],
+      "size": "M",
+      "done_when": "Report with p95 values against each threshold at 200 requests per hour, burst and 3 times; loss of a pod, a node and the database primary loses no acknowledged job and recovers within 30 minutes; Claude is stubbed with measured delays",
+      "owner_skill": "person",
+      "folder": "qe/nft/discharge-summary-service",
+      "needs": [
+        "person",
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-306",
+      "title": "Run the security scans and an independent review, and close findings",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-10",
+        "NFR-11",
+        "SC-37",
+        "SC-38"
+      ],
+      "depends_on": [
+        "T-300"
+      ],
+      "size": "M",
+      "done_when": "Scan reports show 0 open critical or high findings and 0 secrets; the branch rules and named second reviewers for prompt, access, log and PHI-switch files are shown",
+      "owner_skill": "person",
+      "folder": "none (reports)",
+      "needs": [
+        "person",
+        "scan",
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-307",
+      "title": "Close waivers and regenerate traceability",
+      "epic": "E09",
+      "milestone": "M5",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-18",
+        "NFR-19",
+        "NFR-20"
+      ],
+      "depends_on": [
+        "T-304",
+        "T-305"
+      ],
+      "size": "S",
+      "done_when": "Remaining waivers name only pilot or later IDs with an owner; `check_tests.py` and `check_code.py` have no FAIL",
+      "owner_skill": "ai-tester",
+      "folder": "qe/waivers, qe",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-308",
+      "title": "Decide on MVP acceptance",
+      "epic": "E11",
+      "milestone": "M5",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-08",
+        "NFR-17",
+        "SC-44"
+      ],
+      "depends_on": [
+        "T-303",
+        "T-305",
+        "T-306",
+        "T-307"
+      ],
+      "size": "S",
+      "done_when": "The people named in requirements section 14 record accept or reject against each MVP line, with evidence links",
+      "owner_skill": "person",
+      "folder": "none (record)",
+      "needs": [
+        "person"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-320",
+      "title": "Close the PHI gates: decisions, agreements and risk analysis",
+      "epic": "E11",
+      "milestone": "M6",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-44",
+        "NFR-13",
+        "NFR-14",
+        "SC-35"
+      ],
+      "depends_on": [
+        "T-308"
+      ],
+      "size": "L",
+      "done_when": "Every line of plan section 13.3 has an owner, date and written answer; a gate without one blocks T-335",
+      "owner_skill": "person",
+      "folder": "none (records)",
+      "needs": [
+        "person"
+      ],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-321",
+      "title": "Apply the answer to Q-19 for the chosen EHR, and update the earlier documents first",
+      "epic": "E11",
+      "milestone": "M6",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-31",
+        "FR-EHR-11"
+      ],
+      "depends_on": [
+        "T-320"
+      ],
+      "size": "S",
+      "done_when": "Requirements, HLSA, security and API state the decision; the tasks marked Q-19 are re-checked and new tasks added where the answer differs from the default",
+      "owner_skill": "person",
+      "folder": "docs/use-cases",
+      "needs": [
+        "person"
+      ],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-322",
+      "title": "Build the real EHR adapter with its registered clients",
+      "epic": "E02",
+      "milestone": "M6",
+      "components": [
+        "C-17"
+      ],
+      "covers": [
+        "SC-32",
+        "SC-04",
+        "SC-20",
+        "FR-EHR-03"
+      ],
+      "depends_on": [
+        "T-320",
+        "T-321"
+      ],
+      "size": "L",
+      "done_when": "The contract suite passes against recorded, synthetic replies of the EHR's test system; the two ability settings follow what the suite proved; unmarked protection fields are errors; a removed record carries the EHR's reason, or none if the EHR gives none",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "person"
+      ],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-323",
+      "title": "Run the contract suite against the real EHR test environment",
+      "epic": "E09",
+      "milestone": "M6",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-18",
+        "SC-32",
+        "SC-04",
+        "NFR-04"
+      ],
+      "depends_on": [
+        "T-322"
+      ],
+      "size": "M",
+      "done_when": "All contract tests pass there with synthetic patients; search delay, access-check time and key handling are measured and recorded, and so is what the EHR returns for a record that became protected (Q-20)",
+      "owner_skill": "ai-tester",
+      "folder": "qe/itest/discharge-summary-service",
+      "needs": [
+        "person",
+        "cloud"
+      ],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-324",
+      "title": "Add the Amazon Bedrock route, if chosen for PHI",
+      "epic": "E04",
+      "milestone": "M6",
+      "components": [
+        "C-16"
+      ],
+      "covers": [
+        "SC-35",
+        "NFR-13",
+        "FR-RES-03"
+      ],
+      "depends_on": [
+        "T-320"
+      ],
+      "size": "M",
+      "done_when": "The adapter passes the same tests as the Anthropic route; only the documented US profiles are accepted (`us.anthropic.claude-opus-5-5`, `us.anthropic.claude-sonnet-5-6`), global ones refused; model invocation logging is off in the account; the schema-failure error of Bedrock never yields a draft; a new manifest needs its own paid evaluation",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "person",
+        "cloud",
+        "paid"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-325",
+      "title": "Create the separate PHI account, cluster and key",
+      "epic": "E10",
+      "milestone": "M6",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-39",
+        "SC-45",
+        "NFR-10"
+      ],
+      "depends_on": [
+        "T-320"
+      ],
+      "size": "L",
+      "done_when": "A person applies the reviewed plan; the PHI key differs from the platform key; policy tests show no other app and no standing administrator access",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform, deploy/prod-us",
+      "needs": [
+        "person",
+        "cloud",
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-326",
+      "title": "Add WAF, endpoint policies and edge log rules",
+      "epic": "E10",
+      "milestone": "M6",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-01",
+        "SC-08",
+        "SC-10",
+        "SC-28"
+      ],
+      "depends_on": [
+        "T-325"
+      ],
+      "size": "M",
+      "done_when": "Rate and size rules block test traffic; request sampling is off and the token header is absent from logs; endpoints accept only this account",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform",
+      "needs": [
+        "cloud",
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-327",
+      "title": "Copy backups and archive to a second US region and enable the 6-year lock",
+      "epic": "E10",
+      "milestone": "M6",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "C-04",
+        "C-05",
+        "C-06",
+        "NFR-07",
+        "NFR-15",
+        "SC-24",
+        "SC-40"
+      ],
+      "depends_on": [
+        "T-325"
+      ],
+      "size": "L",
+      "done_when": "Copies arrive and their delay is measured; the long lock is enabled only after a person confirms the period, because it cannot be undone; copied snapshots are also removed on time",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform",
+      "needs": [
+        "person",
+        "cloud",
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-328",
+      "title": "Record database sessions of people and make access time-limited",
+      "epic": "E10",
+      "milestone": "M6",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-39",
+        "SC-42"
+      ],
+      "depends_on": [
+        "T-325"
+      ],
+      "size": "M",
+      "done_when": "An emergency login expires, raises an alert and leaves a session record that the security officer can read",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform",
+      "needs": [
+        "cloud",
+        "terraform"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-329",
+      "title": "Sign EHR client assertions with KMS and rotate with two valid keys",
+      "epic": "E02",
+      "milestone": "M6",
+      "components": [
+        "C-06",
+        "C-17"
+      ],
+      "covers": [
+        "SC-32",
+        "NFR-11"
+      ],
+      "depends_on": [
+        "T-322",
+        "T-325"
+      ],
+      "size": "M",
+      "done_when": "Assertions live 5 minutes; a rotation during load loses no call; each pod can use only its own key",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-330",
+      "title": "Stop a filing when the EHR already holds another discharge summary",
+      "epic": "E06",
+      "milestone": "M6",
+      "components": [
+        "C-15",
+        "C-17"
+      ],
+      "covers": [
+        "SC-47",
+        "FR-RES-07"
+      ],
+      "depends_on": [
+        "T-321",
+        "T-322"
+      ],
+      "size": "M",
+      "done_when": "With another summary in the EHR, replay and retry stop, alert and leave the decision to a clinician; built only if the EHR can list an encounter's documents, else recorded as not possible",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service, apps/ehr-simulator",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-331",
+      "title": "Require the looked-in-EHR statement if the EHR has no proven search, and build the chosen close rule",
+      "epic": "E06",
+      "milestone": "M6",
+      "components": [
+        "C-11",
+        "C-19"
+      ],
+      "covers": [
+        "SC-31",
+        "FR-EHR-11",
+        "settleFailedFiling"
+      ],
+      "depends_on": [
+        "T-321",
+        "T-322"
+      ],
+      "size": "M",
+      "done_when": "A settlement without the statement gives EHR_CHECK_REQUIRED; the close rule of the Q-19 answer has tests; not built if the EHR's search is proven",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-332",
+      "title": "Enforce the sign-in age, report review quality and list old holds and settlements",
+      "epic": "E05",
+      "milestone": "M6",
+      "components": [
+        "C-10",
+        "C-12",
+        "C-19"
+      ],
+      "covers": [
+        "SC-02",
+        "SC-16",
+        "SC-46",
+        "FR-REV-10",
+        "NFR-22",
+        "SC-42"
+      ],
+      "depends_on": [
+        "T-308"
+      ],
+      "size": "M",
+      "done_when": "An old sign-in is refused when the limit is set; reports show review time, edit rate, overrides, holds over 90 days and weekly settlements, by ID only",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-333",
+      "title": "Complete security alerts and scan production logs for ID patterns",
+      "epic": "E08",
+      "milestone": "M6",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-42",
+        "SC-29",
+        "NFR-16"
+      ],
+      "depends_on": [
+        "T-326",
+        "T-328"
+      ],
+      "size": "M",
+      "done_when": "An alert drill of each kind arrives within 5 minutes; the log scan finds a planted synthetic ID and reports it without repeating it",
+      "owner_skill": "ai-devops",
+      "folder": "deploy/terraform",
+      "needs": [
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-334",
+      "title": "Run the fault, restore, region and table-top drills",
+      "epic": "E11",
+      "milestone": "M6",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-07",
+        "NFR-17",
+        "SC-40",
+        "SC-43"
+      ],
+      "depends_on": [
+        "T-323",
+        "T-327",
+        "T-329",
+        "T-333"
+      ],
+      "size": "L",
+      "done_when": "At least 3 fault drills name the failing step within 10 minutes with a median resolution of 30 minutes or less; restore within 30 minutes; region loss within 1 hour of data and 24 hours of time",
+      "owner_skill": "person",
+      "folder": "none (records)",
+      "needs": [
+        "person",
+        "cloud"
+      ],
+      "affected_by": []
+    },
+    {
+      "id": "T-335",
+      "title": "Turn the PHI switch on and run the pilot at one hospital",
+      "epic": "E11",
+      "milestone": "M6",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-01",
+        "NFR-22",
+        "SC-16",
+        "SC-34",
+        "SC-44"
+      ],
+      "depends_on": [
+        "T-320",
+        "T-324",
+        "T-330",
+        "T-331",
+        "T-332",
+        "T-334"
+      ],
+      "size": "L",
+      "done_when": "Two named people approve the switch; trained clinicians only; after one calendar month availability is at least 99.9% and median review time at most 3 minutes",
+      "owner_skill": "person",
+      "folder": "deploy (promotion)",
+      "needs": [
+        "person",
+        "cloud",
+        "paid"
+      ],
+      "affected_by": [
+        "Q-19"
+      ]
+    },
+    {
+      "id": "T-350",
+      "title": "Implement cancelSummaryJob",
+      "epic": "E03",
+      "milestone": "M7",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "cancelSummaryJob",
+        "FR-REQ-09"
+      ],
+      "depends_on": [
+        "T-335"
+      ],
+      "size": "S",
+      "done_when": "The requester can cancel before approval; cancel and approve at the same moment have one winner; cancelled text cannot be read",
+      "owner_skill": "ai-developer",
+      "folder": "apps/discharge-summary-service",
+      "needs": [],
+      "affected_by": []
+    },
+    {
+      "id": "T-351",
+      "title": "Agree the scope for more hospitals and excluded patient groups",
+      "epic": "E11",
+      "milestone": "M7",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-06",
+        "NFR-13"
+      ],
+      "depends_on": [
+        "T-335"
+      ],
+      "size": "M",
+      "done_when": "A new requirements version is approved and a new plan is made from it",
+      "owner_skill": "person",
+      "folder": "docs/use-cases",
+      "needs": [
+        "person"
+      ],
+      "affected_by": []
+    }
+  ],
+  "deferred": []
+}

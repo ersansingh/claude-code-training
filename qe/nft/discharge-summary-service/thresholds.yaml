@@ -1,0 +1,9 @@
+# Limits from section 8 of the requirements. T-293 adds the Locust scenarios that measure them.
+thresholds:
+  - {metric: availability, min: 0.999, source: NFR-01}
+  - {metric: request_p95_ms, max: 1000, source: NFR-02}
+  - {metric: draft_ready_p95_ms, max: 60000, source: NFR-03}
+  - {metric: filed_p95_ms, max: 15000, source: NFR-04}
+  - {metric: requests_per_hour, min: 200, source: NFR-05}
+  - {metric: signed_in_clinicians, min: 300, source: NFR-05}
+  - {metric: burst_draft_ready_p95_ms, max: 120000, source: NFR-06}

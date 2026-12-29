@@ -1,0 +1,13 @@
+[project]
+name = "discharge-summary-service-itest"
+version = "0.1.0"
+description = "Integration tests: the service in process, with the stand-in EHR and PostgreSQL"
+requires-python = ">=3.12"
+dependencies = ["common-testkit", "discharge-summary-service", "psycopg[binary]>=3.2", "pyyaml>=6.0", "testcontainers>=4.8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+common-testkit = { workspace = true }
+discharge-summary-service = { workspace = true }

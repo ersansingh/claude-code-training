@@ -15,7 +15,7 @@ The case study (page 16): "Illustrative US retail chain: dozens of store systems
 | 4 | api-spec-generator | done (checker 7/8; redirect-only sign-in routes have no 2xx) | `api/` |
 | 5 | implementation-plan-generator | done (51 tasks, M0-M4) | `plan/` |
 | 6 | ai-engg-implementor | M0-M3 written; OIDC verifier done, tested offline only; nothing proven on PostgreSQL/AWS/Docker (`uv.lock` stale); M4 is people-only | `apps/merchandising-assistant/`, `qe/`, `deploy/merchandising-assistant/local/` |
-| 7 | ai-reviewer | R1/R2 review FAIL; second extra round on D1, D2, D5 running | `review/` |
+| 7 | ai-reviewer | D1/D2/D5 review FAIL: D1, D2 fixed; D5 partly; new High N1-N3; scanners not run; waiting for the user | `review/` |
 
 ## Decisions (user, 2026-12-28)
 - Add the ai-data-strategy stage before the HLSA.
@@ -80,3 +80,8 @@ Consequence: `uv.lock` cannot be regenerated here; do not commit until `uv lock`
 
 ## Second extra fix round (2026-12-29, approved by the user)
 - User: "fix those three deletion problems and review them". Scope: D1 (upload during a run), D2 (runbook discard advice), D5 (ID matching by digits). D3, D4, D6-D10 stay open.
+
+## D1/D2/D5 review (2026-12-29)
+- FAIL: D1 and D2 fixed (S3 by reading only); D5 partly. High N1 (email with other characters before it is blanked), N2 (phone-like ID prefixes), N3 (success while differently written IDs remain); Medium N4; Low N5-N8. Report: `review/merchandising-assistant-review-d1-d2-d5.md`.
+- Reading only: the storage bucket policy would likely refuse rewrites, which send no KMS key header.
+- Commits `c6d8c45` and `b7f632f` appeared on `main` during the run (not made by any pipeline agent) and match `origin/main`; `uv.lock` status and triggered workflows to be checked by the user.

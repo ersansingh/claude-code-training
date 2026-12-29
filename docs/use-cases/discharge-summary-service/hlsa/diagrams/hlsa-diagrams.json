@@ -1,0 +1,1558 @@
+{
+ "file": "discharge-summary-service-architecture",
+ "diagrams": [
+  {
+   "name": "context",
+   "title": "D-01 System context",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "clin",
+     "label": "Discharging clinician",
+     "type": "person",
+     "layer": 0,
+     "order": 0
+    },
+    {
+     "id": "ops",
+     "label": "Operations engineer",
+     "type": "person",
+     "layer": 0,
+     "order": 1
+    },
+    {
+     "id": "comp",
+     "label": "Compliance reviewer",
+     "type": "person",
+     "layer": 0,
+     "order": 2
+    },
+    {
+     "id": "app",
+     "label": "Clinician app (INT-01)",
+     "type": "external",
+     "layer": 1,
+     "order": 0,
+     "tech": "existing, hospital-owned"
+    },
+    {
+     "id": "sys",
+     "label": "Discharge Summary Service",
+     "type": "system",
+     "layer": 2,
+     "order": 1
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider (INT-05)",
+     "type": "external",
+     "layer": 3,
+     "order": -1
+    },
+    {
+     "id": "ehr",
+     "label": "EHR (INT-02 read, INT-03 write)",
+     "type": "external",
+     "layer": 3,
+     "order": 0
+    },
+    {
+     "id": "claude",
+     "label": "Claude (INT-04)",
+     "type": "ai",
+     "layer": 3,
+     "order": 1
+    },
+    {
+     "id": "vault",
+     "label": "Secrets vault (INT-06)",
+     "type": "security",
+     "layer": 3,
+     "order": 2
+    },
+    {
+     "id": "obs",
+     "label": "Observability platform (INT-07)",
+     "type": "external",
+     "layer": 3,
+     "order": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "clin",
+     "to": "app",
+     "label": "request, review, approve, settle"
+    },
+    {
+     "from": "app",
+     "to": "sys",
+     "label": "HTTPS/JSON + OAuth token"
+    },
+    {
+     "from": "ops",
+     "to": "sys",
+     "label": "HTTPS: job lookup, replay (no clinical data)"
+    },
+    {
+     "from": "comp",
+     "to": "sys",
+     "label": "HTTPS: provenance, audit, legal hold"
+    },
+    {
+     "from": "sys",
+     "to": "idp",
+     "label": "HTTPS: signing keys"
+    },
+    {
+     "from": "sys",
+     "to": "ehr",
+     "label": "HTTPS/FHIR-style: access check, read, file"
+    },
+    {
+     "from": "sys",
+     "to": "claude",
+     "label": "HTTPS: minimum necessary record, draft"
+    },
+    {
+     "from": "sys",
+     "to": "vault",
+     "label": "TLS: signing, credentials"
+    },
+    {
+     "from": "sys",
+     "to": "obs",
+     "label": "OTLP: IDs and timings only",
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "name": "containers",
+   "title": "D-02 Containers",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "app",
+     "label": "Clinician app (INT-01)",
+     "type": "external",
+     "layer": 0,
+     "order": 0
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider (INT-05)",
+     "type": "external",
+     "layer": 0,
+     "order": 2
+    },
+    {
+     "id": "edge",
+     "label": "C-01 Edge",
+     "type": "network",
+     "layer": 1,
+     "order": 0,
+     "tech": "private ALB, TLS; WAF from pilot",
+     "group": "edgez"
+    },
+    {
+     "id": "api",
+     "label": "C-02 API service",
+     "type": "service",
+     "layer": 2,
+     "order": 0,
+     "tech": "FastAPI",
+     "group": "appz"
+    },
+    {
+     "id": "wrk",
+     "label": "C-03 Worker service",
+     "type": "service",
+     "layer": 2,
+     "order": 1,
+     "tech": "Python, same image",
+     "group": "appz"
+    },
+    {
+     "id": "rel",
+     "label": "C-09 Release manifest + evaluation",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "tech": "in image; offline harness",
+     "group": "appz"
+    },
+    {
+     "id": "db",
+     "label": "C-04 PostgreSQL",
+     "type": "datastore",
+     "layer": 3,
+     "order": 0,
+     "tech": "RDS Multi-AZ: jobs, queue, drafts, audit",
+     "group": "dataz"
+    },
+    {
+     "id": "arc",
+     "label": "C-05 Audit archive",
+     "type": "datastore",
+     "layer": 3,
+     "order": 1,
+     "tech": "S3 Object Lock, compliance mode",
+     "group": "dataz"
+    },
+    {
+     "id": "vault",
+     "label": "C-06 Secrets vault (INT-06)",
+     "type": "security",
+     "layer": 3,
+     "order": 2,
+     "tech": "KMS, Secrets Manager",
+     "group": "dataz"
+    },
+    {
+     "id": "tel",
+     "label": "C-07 Telemetry (INT-07)",
+     "type": "service",
+     "layer": 3,
+     "order": 3,
+     "tech": "OpenTelemetry to CloudWatch, X-Ray",
+     "group": "dataz"
+    },
+    {
+     "id": "ehr",
+     "label": "EHR (INT-02, INT-03)",
+     "type": "external",
+     "layer": 4,
+     "order": 0
+    },
+    {
+     "id": "sim",
+     "label": "C-08 Stand-in EHR",
+     "type": "service",
+     "layer": 4,
+     "order": 1,
+     "tech": "never in prod"
+    },
+    {
+     "id": "claude",
+     "label": "Claude (INT-04)",
+     "type": "ai",
+     "layer": 4,
+     "order": 2,
+     "tech": "route: ADR-05"
+    }
+   ],
+   "groups": [
+    {
+     "id": "edgez",
+     "label": "Edge zone"
+    },
+    {
+     "id": "appz",
+     "label": "Application zone (PHI)"
+    },
+    {
+     "id": "dataz",
+     "label": "Data and platform zone"
+    }
+   ],
+   "edges": [
+    {
+     "from": "app",
+     "to": "edge",
+     "label": "HTTPS + OAuth token"
+    },
+    {
+     "from": "edge",
+     "to": "api",
+     "label": "HTTPS to pod"
+    },
+    {
+     "from": "api",
+     "to": "idp",
+     "label": "HTTPS: signing keys"
+    },
+    {
+     "from": "api",
+     "to": "db",
+     "label": "TLS, API login: one transaction per command"
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "TLS, worker login: claim, lease, results"
+    },
+    {
+     "from": "wrk",
+     "to": "arc",
+     "label": "HTTPS: audit batches",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "HTTPS: access, header, versions, search"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "HTTPS: read, search, file"
+    },
+    {
+     "from": "wrk",
+     "to": "claude",
+     "label": "HTTPS: draft"
+    },
+    {
+     "from": "api",
+     "to": "sim",
+     "label": "non-production",
+     "dashed": true
+    },
+    {
+     "from": "wrk",
+     "to": "sim",
+     "label": "non-production",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "vault",
+     "label": "TLS",
+     "dashed": true
+    },
+    {
+     "from": "wrk",
+     "to": "vault",
+     "label": "TLS",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "tel",
+     "label": "OTLP, IDs only",
+     "dashed": true
+    },
+    {
+     "from": "wrk",
+     "to": "tel",
+     "label": "OTLP, IDs only",
+     "dashed": true
+    },
+    {
+     "from": "rel",
+     "to": "wrk",
+     "label": "allowed models, prompt",
+     "dashed": true
+    }
+   ],
+   "legend": [
+    "Solid: request path. Dashed: background, configuration or non-production.",
+    "Modules inside C-02 and C-03 are on D-03."
+   ]
+  },
+  {
+   "name": "modules",
+   "title": "D-03 Modules in the API and worker",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "c10",
+     "label": "C-10 Access control",
+     "type": "security",
+     "layer": 0,
+     "order": 0,
+     "group": "api"
+    },
+    {
+     "id": "c11",
+     "label": "C-11 Job service",
+     "type": "service",
+     "layer": 0,
+     "order": 1,
+     "group": "api"
+    },
+    {
+     "id": "c12",
+     "label": "C-12 Review service",
+     "type": "service",
+     "layer": 0,
+     "order": 2,
+     "group": "api"
+    },
+    {
+     "id": "c14",
+     "label": "C-14 Draft checker",
+     "type": "service",
+     "layer": 1,
+     "order": 1,
+     "tech": "deterministic",
+     "group": "shared"
+    },
+    {
+     "id": "c18",
+     "label": "C-18 Audit and provenance",
+     "type": "service",
+     "layer": 1,
+     "order": 0,
+     "group": "shared"
+    },
+    {
+     "id": "c17",
+     "label": "C-17 EHR adapter",
+     "type": "service",
+     "layer": 1,
+     "order": 2,
+     "tech": "port",
+     "group": "shared"
+    },
+    {
+     "id": "c13",
+     "label": "C-13 Drafting pipeline",
+     "type": "service",
+     "layer": 2,
+     "order": 0,
+     "group": "wrk"
+    },
+    {
+     "id": "c15",
+     "label": "C-15 Filing pipeline",
+     "type": "service",
+     "layer": 2,
+     "order": 1,
+     "group": "wrk"
+    },
+    {
+     "id": "c19",
+     "label": "C-19 Maintenance",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "group": "wrk"
+    },
+    {
+     "id": "c16",
+     "label": "C-16 Claude adapter",
+     "type": "ai",
+     "layer": 2,
+     "order": 3,
+     "tech": "port",
+     "group": "wrk"
+    },
+    {
+     "id": "db",
+     "label": "C-04 PostgreSQL",
+     "type": "datastore",
+     "layer": 3,
+     "order": 0
+    },
+    {
+     "id": "ehr",
+     "label": "EHR or C-08",
+     "type": "external",
+     "layer": 3,
+     "order": 1
+    },
+    {
+     "id": "claude",
+     "label": "Claude",
+     "type": "ai",
+     "layer": 3,
+     "order": 2
+    }
+   ],
+   "groups": [
+    {
+     "id": "api",
+     "label": "C-02 API service"
+    },
+    {
+     "id": "shared",
+     "label": "Shared modules, one package"
+    },
+    {
+     "id": "wrk",
+     "label": "C-03 Worker service"
+    }
+   ],
+   "edges": [
+    {
+     "from": "c10",
+     "to": "c17",
+     "label": "access decision"
+    },
+    {
+     "from": "c11",
+     "to": "c18",
+     "label": "same transaction"
+    },
+    {
+     "from": "c12",
+     "to": "c18",
+     "label": "same transaction"
+    },
+    {
+     "from": "c12",
+     "to": "c14",
+     "label": "re-check each edit"
+    },
+    {
+     "from": "c12",
+     "to": "c17",
+     "label": "record versions"
+    },
+    {
+     "from": "c11",
+     "to": "c17",
+     "label": "header, last search"
+    },
+    {
+     "from": "c13",
+     "to": "c14",
+     "label": "check draft"
+    },
+    {
+     "from": "c13",
+     "to": "c16",
+     "label": "draft"
+    },
+    {
+     "from": "c13",
+     "to": "c17",
+     "label": "read encounter"
+    },
+    {
+     "from": "c15",
+     "to": "c17",
+     "label": "search, file"
+    },
+    {
+     "from": "c13",
+     "to": "c18",
+     "label": "provenance"
+    },
+    {
+     "from": "c15",
+     "to": "c18",
+     "label": "attempts"
+    },
+    {
+     "from": "c19",
+     "to": "c18",
+     "label": "archive"
+    },
+    {
+     "from": "c19",
+     "to": "c17",
+     "label": "search before close"
+    },
+    {
+     "from": "c18",
+     "to": "db",
+     "label": "SQL"
+    },
+    {
+     "from": "c17",
+     "to": "ehr",
+     "label": "HTTPS"
+    },
+    {
+     "from": "c16",
+     "to": "claude",
+     "label": "HTTPS"
+    }
+   ]
+  },
+  {
+   "name": "seq-draft",
+   "title": "D-04 Request and draft",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "app",
+     "label": "Clinician app",
+     "type": "external"
+    },
+    {
+     "id": "api",
+     "label": "C-02 API",
+     "type": "service"
+    },
+    {
+     "id": "db",
+     "label": "C-04 PostgreSQL",
+     "type": "datastore"
+    },
+    {
+     "id": "wrk",
+     "label": "C-03 Worker",
+     "type": "service"
+    },
+    {
+     "id": "ehr",
+     "label": "EHR",
+     "type": "external"
+    },
+    {
+     "id": "claude",
+     "label": "Claude",
+     "type": "ai"
+    }
+   ],
+   "messages": [
+    {
+     "from": "app",
+     "to": "api",
+     "label": "POST request (encounter, request key, token)"
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "access decision, then encounter header"
+    },
+    {
+     "from": "ehr",
+     "to": "api",
+     "label": "allowed, eligible",
+     "reply": true
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "404, same reply for unknown and forbidden",
+     "reply": true,
+     "alt": "alt: no access or no such encounter",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "db",
+     "label": "one commit: job queued + audit event"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "202 job ID, queued",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "claim job, set lease"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "read encounter data"
+    },
+    {
+     "from": "ehr",
+     "to": "wrk",
+     "label": "records with IDs and versions",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "wrk",
+     "label": "match patient, drop protected, check size"
+    },
+    {
+     "from": "wrk",
+     "to": "claude",
+     "label": "primary model, streamed"
+    },
+    {
+     "from": "claude",
+     "to": "wrk",
+     "label": "529 or 429",
+     "reply": true,
+     "alt": "alt: Claude busy"
+    },
+    {
+     "from": "wrk",
+     "to": "claude",
+     "label": "up to 5 attempts, jitter, retry-after; then fallback model",
+     "alt_end": true
+    },
+    {
+     "from": "claude",
+     "to": "wrk",
+     "label": "structured draft",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "wrk",
+     "label": "check references, medications, allergies, diagnoses, procedures"
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "one commit: draft v1, flags, provenance, draft ready"
+    },
+    {
+     "from": "app",
+     "to": "api",
+     "label": "GET status (own job: no EHR call)"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "draft ready",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "30 minutes passed: failed, write manually, alert",
+     "alt": "alt: both models unavailable",
+     "alt_end": true
+    }
+   ]
+  },
+  {
+   "name": "seq-approve",
+   "title": "D-05 Review and approve",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "app",
+     "label": "Clinician app",
+     "type": "external"
+    },
+    {
+     "id": "api",
+     "label": "C-02 API",
+     "type": "service"
+    },
+    {
+     "id": "ehr",
+     "label": "EHR",
+     "type": "external"
+    },
+    {
+     "id": "db",
+     "label": "C-04 PostgreSQL",
+     "type": "datastore"
+    }
+   ],
+   "messages": [
+    {
+     "from": "app",
+     "to": "api",
+     "label": "GET draft"
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "access decision, protection marks"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "draft v1, content hash, patient identity, sources, flags, AI label",
+     "reply": true
+    },
+    {
+     "from": "app",
+     "to": "api",
+     "label": "save edit based on v1"
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "access decision"
+    },
+    {
+     "from": "api",
+     "to": "db",
+     "label": "one commit: v2, new flags, audit"
+    },
+    {
+     "from": "app",
+     "to": "api",
+     "label": "approve v2: content hash, encounter ID, decision on every flag"
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "access decision, current record versions"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "refused: names the mismatch or missing flag; audited",
+     "reply": true,
+     "alt": "alt: wrong hash or encounter, or a flag undecided",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "409 with the changes to acknowledge",
+     "reply": true,
+     "alt": "alt: source data changed"
+    },
+    {
+     "from": "app",
+     "to": "api",
+     "label": "approve v2 + acknowledged change set",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "refused: new draft required; no acknowledge option",
+     "reply": true,
+     "alt": "alt: a used record is now protected, or missing in two reads",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "503 EHR unavailable, Retry-After; nothing changed",
+     "reply": true,
+     "alt": "alt: EHR unreachable",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "db",
+     "label": "one commit: approval record + its hash, filing row, send until = +24 h, audit"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "approved",
+     "reply": true
+    }
+   ]
+  },
+  {
+   "name": "seq-file",
+   "title": "D-06 File exactly once",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "wrk",
+     "label": "C-15 Filing pipeline",
+     "type": "service"
+    },
+    {
+     "id": "db",
+     "label": "C-04 PostgreSQL",
+     "type": "datastore"
+    },
+    {
+     "id": "ehr",
+     "label": "EHR",
+     "type": "external"
+    },
+    {
+     "id": "ops",
+     "label": "Operations",
+     "type": "person"
+    }
+   ],
+   "messages": [
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "claim filing, set lease"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "re-read header and used records: still match, none protected or missing?"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "recompute content and record hashes; search by filing key"
+    },
+    {
+     "from": "ehr",
+     "to": "wrk",
+     "label": "no copy",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "commit attempt started, state filing (lease held, before send until)"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "create document + same key"
+    },
+    {
+     "from": "ehr",
+     "to": "wrk",
+     "label": "created, document ID",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "commit filed + document ID + audit"
+    },
+    {
+     "from": "ehr",
+     "to": "wrk",
+     "label": "saved, but reply lost or worker crashes",
+     "reply": true,
+     "alt": "alt: instead of steps 7 and 8, result unknown"
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "attempt stays started; any worker resumes"
+    },
+    {
+     "from": "wrk",
+     "to": "wrk",
+     "label": "wait for the settle window"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "search by filing key"
+    },
+    {
+     "from": "ehr",
+     "to": "wrk",
+     "label": "one copy, same hash",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "commit filed; no second write",
+     "alt_end": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "filing failed: a clinician must settle (D-09)",
+     "alt": "alt: no clear answer, send until passed, or a used record now protected or missing"
+    },
+    {
+     "from": "wrk",
+     "to": "ops",
+     "label": "alert, job ID only",
+     "alt_end": true
+    }
+   ]
+  },
+  {
+   "name": "deployment",
+   "title": "D-07 Deployment",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "app",
+     "label": "Clinician app",
+     "type": "external",
+     "layer": 0,
+     "order": 0.5
+    },
+    {
+     "id": "alb",
+     "label": "Private ALB (C-01)",
+     "type": "network",
+     "layer": 1,
+     "order": 0.5,
+     "tech": "2 AZs; WAF from pilot",
+     "group": "vpc"
+    },
+    {
+     "id": "api",
+     "label": "API pods (C-02)",
+     "type": "service",
+     "layer": 2,
+     "order": 0,
+     "tech": "3 replicas over 2 AZs; own role",
+     "group": "eks"
+    },
+    {
+     "id": "wrk",
+     "label": "Worker pods (C-03)",
+     "type": "service",
+     "layer": 2,
+     "order": 1,
+     "tech": "3 replicas over 2 AZs; own role",
+     "group": "eks"
+    },
+    {
+     "id": "otel",
+     "label": "OTel collector (C-07)",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "group": "eks"
+    },
+    {
+     "id": "fw",
+     "label": "Egress firewall",
+     "type": "network",
+     "layer": 3,
+     "order": 2,
+     "tech": "domain allow-list",
+     "group": "vpc"
+    },
+    {
+     "id": "dbp",
+     "label": "PostgreSQL primary (C-04)",
+     "type": "datastore",
+     "layer": 3,
+     "order": 0,
+     "tech": "AZ a",
+     "group": "data"
+    },
+    {
+     "id": "dbs",
+     "label": "PostgreSQL standby (C-04)",
+     "type": "datastore",
+     "layer": 3,
+     "order": 1,
+     "tech": "AZ b",
+     "group": "data"
+    },
+    {
+     "id": "s3",
+     "label": "S3 Object Lock (C-05)",
+     "type": "datastore",
+     "layer": 4,
+     "order": 0,
+     "tech": "compliance mode",
+     "group": "acct"
+    },
+    {
+     "id": "sm",
+     "label": "KMS, Secrets Manager (C-06)",
+     "type": "security",
+     "layer": 4,
+     "order": 1,
+     "group": "acct"
+    },
+    {
+     "id": "cw",
+     "label": "CloudWatch, X-Ray, SNS (C-07)",
+     "type": "service",
+     "layer": 4,
+     "order": 2,
+     "group": "acct"
+    },
+    {
+     "id": "ehr",
+     "label": "EHR",
+     "type": "external",
+     "layer": 5,
+     "order": 0
+    },
+    {
+     "id": "claude",
+     "label": "Claude",
+     "type": "ai",
+     "layer": 5,
+     "order": 1,
+     "tech": "Bedrock endpoint or Anthropic API"
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider",
+     "type": "external",
+     "layer": 5,
+     "order": 2
+    },
+    {
+     "id": "dr",
+     "label": "Second US region (pilot)",
+     "type": "datastore",
+     "layer": 5,
+     "order": -1,
+     "tech": "database backups, audit copy"
+    }
+   ],
+   "groups": [
+    {
+     "id": "acct",
+     "label": "AWS account, us-east-1 (PHI: dedicated, DQ-7)"
+    },
+    {
+     "id": "vpc",
+     "label": "VPC",
+     "parent": "acct"
+    },
+    {
+     "id": "eks",
+     "label": "EKS, private subnets",
+     "parent": "vpc"
+    },
+    {
+     "id": "data",
+     "label": "Data subnets",
+     "parent": "vpc"
+    }
+   ],
+   "edges": [
+    {
+     "from": "app",
+     "to": "alb",
+     "label": "HTTPS"
+    },
+    {
+     "from": "alb",
+     "to": "api",
+     "label": "HTTPS to pod"
+    },
+    {
+     "from": "dbp",
+     "to": "dr",
+     "label": "backups and logs",
+     "dashed": true
+    },
+    {
+     "from": "s3",
+     "to": "dr",
+     "label": "replication",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "dbp",
+     "label": "TLS, IAM auth"
+    },
+    {
+     "from": "wrk",
+     "to": "dbp",
+     "label": "TLS, IAM auth"
+    },
+    {
+     "from": "dbp",
+     "to": "dbs",
+     "label": "synchronous copy"
+    },
+    {
+     "from": "wrk",
+     "to": "s3",
+     "label": "VPC endpoint",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "sm",
+     "label": "VPC endpoint",
+     "dashed": true
+    },
+    {
+     "from": "wrk",
+     "to": "sm",
+     "label": "VPC endpoint",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "otel",
+     "label": "OTLP",
+     "dashed": true
+    },
+    {
+     "from": "wrk",
+     "to": "otel",
+     "label": "OTLP",
+     "dashed": true
+    },
+    {
+     "from": "otel",
+     "to": "cw",
+     "label": "VPC endpoint",
+     "dashed": true
+    },
+    {
+     "from": "api",
+     "to": "fw"
+    },
+    {
+     "from": "wrk",
+     "to": "fw"
+    },
+    {
+     "from": "fw",
+     "to": "ehr",
+     "label": "HTTPS"
+    },
+    {
+     "from": "fw",
+     "to": "claude",
+     "label": "HTTPS (Anthropic route)"
+    },
+    {
+     "from": "wrk",
+     "to": "claude",
+     "label": "PrivateLink (Bedrock route)",
+     "dashed": true
+    },
+    {
+     "from": "fw",
+     "to": "idp",
+     "label": "HTTPS: keys"
+    }
+   ]
+  },
+  {
+   "name": "states",
+   "title": "D-08 Job states",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "q",
+     "label": "queued",
+     "type": "service",
+     "layer": 0,
+     "order": 0
+    },
+    {
+     "id": "d",
+     "label": "drafting",
+     "type": "service",
+     "layer": 1,
+     "order": 0
+    },
+    {
+     "id": "r",
+     "label": "draft ready",
+     "type": "service",
+     "layer": 2,
+     "order": 0
+    },
+    {
+     "id": "a",
+     "label": "approved",
+     "type": "service",
+     "layer": 3,
+     "order": 0
+    },
+    {
+     "id": "f",
+     "label": "filing",
+     "type": "service",
+     "layer": 4,
+     "order": -1
+    },
+    {
+     "id": "ok",
+     "label": "filed",
+     "type": "service",
+     "layer": 5,
+     "order": 0
+    },
+    {
+     "id": "fa",
+     "label": "failed",
+     "type": "queue",
+     "layer": 1,
+     "order": 1
+    },
+    {
+     "id": "x",
+     "label": "rejected, expired",
+     "type": "queue",
+     "layer": 3,
+     "order": 1
+    },
+    {
+     "id": "c",
+     "label": "cancelled",
+     "type": "queue",
+     "layer": 2,
+     "order": 1
+    },
+    {
+     "id": "ff",
+     "label": "filing failed",
+     "type": "queue",
+     "layer": 4,
+     "order": 1,
+     "tech": "waits for a clinician"
+    },
+    {
+     "id": "h",
+     "label": "filed by hand",
+     "type": "queue",
+     "layer": 5,
+     "order": 1
+    },
+    {
+     "id": "nn",
+     "label": "not needed",
+     "type": "queue",
+     "layer": 5,
+     "order": 2
+    },
+    {
+     "id": "cl",
+     "label": "closed",
+     "type": "queue",
+     "layer": 5,
+     "order": 3
+    }
+   ],
+   "edges": [
+    {
+     "from": "q",
+     "to": "d",
+     "label": "claimed"
+    },
+    {
+     "from": "d",
+     "to": "r",
+     "label": "checks run"
+    },
+    {
+     "from": "r",
+     "to": "a",
+     "label": "clinician approves"
+    },
+    {
+     "from": "a",
+     "to": "f",
+     "label": "attempt started"
+    },
+    {
+     "from": "a",
+     "to": "ok",
+     "label": "one copy with the approved text found, nothing written"
+    },
+    {
+     "from": "a",
+     "to": "ff",
+     "label": "nothing written: used record protected or missing, conflicting copies, text lost, 24 h passed"
+    },
+    {
+     "from": "f",
+     "to": "ok",
+     "label": "EHR confirms"
+    },
+    {
+     "from": "q",
+     "to": "fa",
+     "label": "30 min"
+    },
+    {
+     "from": "d",
+     "to": "fa",
+     "label": "30 min or permanent error"
+    },
+    {
+     "from": "fa",
+     "to": "q",
+     "label": "operator replay",
+     "dashed": true
+    },
+    {
+     "from": "r",
+     "to": "x",
+     "label": "rejected, or 7 days"
+    },
+    {
+     "from": "q",
+     "to": "c",
+     "label": "cancel"
+    },
+    {
+     "from": "d",
+     "to": "c",
+     "label": "cancel"
+    },
+    {
+     "from": "r",
+     "to": "c",
+     "label": "cancel"
+    },
+    {
+     "from": "f",
+     "to": "ff",
+     "label": "send until passed, refused, unknown, or a used record now protected or missing"
+    },
+    {
+     "from": "ff",
+     "to": "f",
+     "label": "clinician: file again; operator replay within 72 h of approval (off in production)",
+     "dashed": true
+    },
+    {
+     "from": "ff",
+     "to": "ok",
+     "label": "copy found in EHR"
+    },
+    {
+     "from": "ff",
+     "to": "h",
+     "label": "clinician"
+    },
+    {
+     "from": "ff",
+     "to": "nn",
+     "label": "clinician"
+    },
+    {
+     "from": "ff",
+     "to": "cl",
+     "label": "30 days, no legal hold or conflicting copies"
+    }
+   ],
+   "legend": [
+    "Orange boxes: ended or needs attention. Dashed: a way back.",
+    "New request for the encounter: refused after filed and filed by hand; allowed after the other final states."
+   ]
+  },
+  {
+   "name": "seq-settle",
+   "title": "D-09 Settle a failed filing",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "app",
+     "label": "Clinician app",
+     "type": "external"
+    },
+    {
+     "id": "api",
+     "label": "C-02 API",
+     "type": "service"
+    },
+    {
+     "id": "ehr",
+     "label": "EHR",
+     "type": "external"
+    },
+    {
+     "id": "db",
+     "label": "C-04 PostgreSQL",
+     "type": "datastore"
+    },
+    {
+     "id": "wrk",
+     "label": "C-03 Worker",
+     "type": "service"
+    },
+    {
+     "id": "ops",
+     "label": "Operations",
+     "type": "person"
+    }
+   ],
+   "messages": [
+    {
+     "from": "wrk",
+     "to": "ops",
+     "label": "at 7 days: reminder, job ID only"
+    },
+    {
+     "from": "app",
+     "to": "api",
+     "label": "settle: file again, filed by hand or not needed + reason"
+    },
+    {
+     "from": "api",
+     "to": "api",
+     "label": "signing role?"
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "access decision; search by filing key"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "503 try again; nothing changed",
+     "reply": true,
+     "alt": "alt: EHR cannot answer",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "db",
+     "label": "one commit: filed + audit",
+     "alt": "alt: one matching copy found"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "already in the EHR: filed",
+     "reply": true,
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "only filed by hand is accepted; urgent alert",
+     "reply": true,
+     "alt": "alt: several or different copies found",
+     "alt_end": true
+    },
+    {
+     "from": "ehr",
+     "to": "api",
+     "label": "allowed, no copy",
+     "reply": true
+    },
+    {
+     "from": "api",
+     "to": "ehr",
+     "label": "file again only: record versions and marks, changes acknowledged?"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "file again refused; choose not needed or filed by hand",
+     "reply": true,
+     "alt": "alt: a used record is now protected or missing, or the text was lost",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "db",
+     "label": "one commit, only if still filing failed: choice, new state, audit"
+    },
+    {
+     "from": "api",
+     "to": "app",
+     "label": "new state",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "file again only: claim, send until = +24 h (D-06)"
+    },
+    {
+     "from": "wrk",
+     "to": "ehr",
+     "label": "search by filing key",
+     "alt": "alt: 30 days since first failure, no legal hold"
+    },
+    {
+     "from": "ehr",
+     "to": "wrk",
+     "label": "no copy",
+     "reply": true
+    },
+    {
+     "from": "wrk",
+     "to": "db",
+     "label": "one commit: closed + audit"
+    },
+    {
+     "from": "wrk",
+     "to": "ops",
+     "label": "alert, job ID only",
+     "alt_end": true
+    }
+   ]
+  }
+ ]
+}

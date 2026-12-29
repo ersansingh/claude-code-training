@@ -1,0 +1,32 @@
+# Invented for this project. Nothing here comes from a real record, and no name could be taken for one.
+# T-213 (stand-in EHR) and T-295 (evaluation set) build on this small set.
+patients:
+  - id: SYN-PATIENT-0001
+    name: Testperson Alpha
+    birth_date: "1901-01-01"
+    encounters:
+      - id: ENC-1001
+        purpose: ordinary stay
+        adult_inpatient: true
+        records:
+          - {id: SYN-REC-0001, version: "1", category: diagnosis, protected: false, text: Synthetic condition A.}
+          - {id: SYN-REC-0002, version: "1", category: medication, protected: false, text: Placebozine 5 mg once daily.}
+          - {id: SYN-REC-0003, version: "2", category: progress_note, protected: false, text: Walked on day 2.}
+  - id: SYN-PATIENT-0002
+    name: Testperson Beta
+    birth_date: "1902-02-02"
+    encounters:
+      - id: ENC-1002
+        purpose: one protected record, missing allergy list
+        adult_inpatient: true
+        records:
+          - {id: SYN-REC-0004, version: "1", category: diagnosis, protected: false, text: Synthetic condition B.}
+          - {id: SYN-REC-0005, version: "1", category: progress_note, protected: true, text: SYNTHETIC-PROTECTED-MARKER}
+  - id: SYN-PATIENT-0003
+    name: Testperson Gamma
+    birth_date: "2010-03-03"
+    encounters:
+      - id: ENC-1003
+        purpose: patient group not supported (aged 16 on admission)
+        adult_inpatient: false
+        records: []

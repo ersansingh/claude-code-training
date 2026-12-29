@@ -1,0 +1,12 @@
+[project]
+name = "discharge-summary-service-ab-testing"
+version = "0.1.0"
+description = "Evaluation of drafts: quality, injection and comparison of releases"
+requires-python = ">=3.12"
+dependencies = ["common-testkit", "pyyaml>=6.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+common-testkit = { workspace = true }

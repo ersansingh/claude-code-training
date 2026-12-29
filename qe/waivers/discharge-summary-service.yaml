@@ -1,0 +1,115 @@
+# Open IDs of discharge-summary-service: what will test each one, and who owns it until then.
+# Only M0 is built. Remove a waiver in the task that tests the ID. T-307 closes the rest.
+waivers:
+  EXIT-M1: {reason: "Milestone M1 has not started.", owner: "ai-tester"}
+  EXIT-M2: {reason: "Milestone M2 has not started.", owner: "ai-tester"}
+  EXIT-M3: {reason: "Milestone M3 has not started.", owner: "ai-tester"}
+  EXIT-M4: {reason: "Milestone M4 has not started.", owner: "ai-tester"}
+  EXIT-M5: {reason: "Milestone M5 has not started.", owner: "Milestone owner: service operations and clinical owner"}
+  EXIT-M6: {reason: "Milestone M6 has not started.", owner: "Milestone owner: service operations and clinical owner"}
+  EXIT-M7: {reason: "Milestone M7 has not started.", owner: "Milestone owner: service operations and clinical owner"}
+  FR-AUD-01: {reason: "Not built yet. Tested by T-219, T-266, T-273, T-274 in M3.", owner: "ai-tester"}
+  FR-AUD-02: {reason: "Not built yet. Tested by T-267, T-273 in M3.", owner: "ai-tester"}
+  FR-AUD-03: {reason: "Not built yet. Tested by T-205, T-271 in M3.", owner: "ai-tester"}
+  FR-AUD-04: {reason: "Not built yet. Tested by T-230, T-273 in M3.", owner: "ai-tester"}
+  FR-AUD-05: {reason: "Not built yet. Tested by T-265, T-273 in M3.", owner: "ai-tester"}
+  FR-AUD-06: {reason: "Not built yet. Tested by T-269, T-273 in M3.", owner: "ai-tester"}
+  FR-AUD-07: {reason: "Not built yet. Tested by T-264, T-265, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-01: {reason: "Not built yet. Tested by T-216, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-02: {reason: "Not built yet. Tested by T-217, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-03: {reason: "Not built yet. Tested by T-217, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-04: {reason: "Not built yet. Tested by T-227, T-260, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-05: {reason: "Not built yet. Tested by T-268, T-274 in M3.", owner: "ai-tester"}
+  FR-AUTH-06: {reason: "Not built yet. Tested by T-217, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-07: {reason: "Not built yet. Tested by T-267, T-273 in M3.", owner: "ai-tester"}
+  FR-AUTH-08: {reason: "Not built yet. Tested by T-267, T-269, T-271, T-273 in M3.", owner: "ai-tester"}
+  FR-DRAFT-01: {reason: "Not built yet. Tested by T-225, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-02: {reason: "Not built yet. Tested by T-240, T-244, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-03: {reason: "Not built yet. Tested by T-240, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-04: {reason: "Not built yet. Tested by T-244, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-05: {reason: "Not built yet. Tested by T-241, T-242, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-06: {reason: "Not built yet. Tested by T-223, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-07: {reason: "Not built yet. Tested by T-222, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-08: {reason: "Not built yet. Tested by T-243, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-09: {reason: "Not built yet. Tested by T-243, T-253, T-303 in M2, M5.", owner: "ai-tester"}
+  FR-DRAFT-10: {reason: "Not built yet. Tested by T-225, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-11: {reason: "Not built yet. Tested by T-243, T-253 in M2.", owner: "ai-tester"}
+  FR-DRAFT-12: {reason: "Not built yet. Tested by T-213, T-215, T-228, T-232, T-247, T-248, T-249, T-253, T-255, T-260, T-273 in M1, M2, M3.", owner: "ai-tester"}
+  FR-DRAFT-13: {reason: "Not built yet. Tested by T-253, T-255 in M2.", owner: "ai-tester"}
+  FR-EHR-01: {reason: "Not built yet. Tested by T-228, T-232, T-273 in M1, M3.", owner: "ai-tester"}
+  FR-EHR-02: {reason: "Not built yet. Tested by T-229, T-232, T-272 in M1, M3.", owner: "ai-tester"}
+  FR-EHR-03: {reason: "Not built yet. Tested by T-229, T-232, T-273 in M1, M3.", owner: "ai-tester"}
+  FR-EHR-04: {reason: "Not built yet. Tested by T-228, T-232 in M1.", owner: "ai-tester"}
+  FR-EHR-05: {reason: "Not built yet. Tested by T-229, T-273 in M3.", owner: "ai-tester"}
+  FR-EHR-06: {reason: "Not built yet. Tested by T-228, T-232 in M1.", owner: "ai-tester"}
+  FR-EHR-07: {reason: "Not built yet. Tested by T-214, T-228, T-273, T-323 in M3, M6.", owner: "ai-tester"}
+  FR-EHR-08: {reason: "Not built yet. Tested by T-228, T-273 in M3.", owner: "ai-tester"}
+  FR-EHR-09: {reason: "Not built yet. Tested by T-260, T-273 in M3.", owner: "ai-tester"}
+  FR-EHR-10: {reason: "Not built yet. Tested by T-263, T-273 in M3.", owner: "ai-tester"}
+  FR-EHR-11: {reason: "Not built yet. Tested by T-263, T-273 in M3.", owner: "ai-tester"}
+  FR-REQ-01: {reason: "Not built yet. Tested by T-220, T-232, T-245, T-253 in M1, M2.", owner: "ai-tester"}
+  FR-REQ-02: {reason: "Not built yet. Tested by T-212, T-220, T-253, T-272 in M2, M3.", owner: "ai-tester"}
+  FR-REQ-03: {reason: "Not built yet. Tested by T-220, T-253 in M2.", owner: "ai-tester"}
+  FR-REQ-04: {reason: "Not built yet. Tested by T-220, T-253, T-260, T-263, T-273 in M2, M3.", owner: "ai-tester"}
+  FR-REQ-05: {reason: "Not built yet. Tested by T-221, T-253 in M2.", owner: "ai-tester"}
+  FR-REQ-06: {reason: "Not built yet. Tested by T-220, T-253, T-260, T-273 in M2, M3.", owner: "ai-tester"}
+  FR-REQ-07: {reason: "Not built yet. Tested by T-251, T-253 in M2.", owner: "ai-tester"}
+  FR-REQ-08: {reason: "Not built yet. Tested by T-252, T-253 in M2.", owner: "ai-tester"}
+  FR-REQ-09: {reason: "Not built yet. Tested by T-350 in M7.", owner: "ai-developer (T-350)"}
+  FR-RES-01: {reason: "Not built yet. Tested by T-222, T-245, T-253 in M2.", owner: "ai-tester"}
+  FR-RES-02: {reason: "Not built yet. Tested by T-222, T-253 in M2.", owner: "ai-tester"}
+  FR-RES-03: {reason: "Not built yet. Tested by T-223, T-245, T-253 in M2.", owner: "ai-tester"}
+  FR-RES-04: {reason: "Not built yet. Tested by T-224, T-229, T-232, T-273 in M1, M3.", owner: "ai-tester"}
+  FR-RES-05: {reason: "Not built yet. Tested by T-245, T-253 in M2.", owner: "ai-tester"}
+  FR-RES-06: {reason: "Not built yet. Tested by T-261, T-262, T-273 in M3.", owner: "ai-tester"}
+  FR-RES-07: {reason: "Not built yet. Tested by T-260, T-262, T-273 in M3.", owner: "ai-tester"}
+  FR-RES-08: {reason: "Not built yet. Tested by T-261, T-273 in M3.", owner: "ai-tester"}
+  FR-RES-09: {reason: "Not built yet. Tested by T-270, T-273 in M3.", owner: "ai-tester"}
+  FR-REV-01: {reason: "Not built yet. Tested by T-226, T-232 in M1.", owner: "ai-tester"}
+  FR-REV-02: {reason: "Not built yet. Tested by T-248, T-253 in M2.", owner: "ai-tester"}
+  FR-REV-03: {reason: "Not built yet. Tested by T-227, T-232 in M1.", owner: "ai-tester"}
+  FR-REV-04: {reason: "Not built yet. Tested by T-227, T-232, T-261, T-273 in M1, M3.", owner: "ai-tester"}
+  FR-REV-05: {reason: "Not built yet. Tested by T-249, T-253 in M2.", owner: "ai-tester"}
+  FR-REV-06: {reason: "Not built yet. Tested by T-247, T-253, T-260, T-273 in M2, M3.", owner: "ai-tester"}
+  FR-REV-07: {reason: "Not built yet. Tested by T-247, T-253 in M2.", owner: "ai-tester"}
+  FR-REV-08: {reason: "Not built yet. Tested by T-250, T-253 in M2.", owner: "ai-tester"}
+  FR-REV-09: {reason: "Not built yet. Tested by T-227, T-248, T-253 in M2.", owner: "ai-tester"}
+  FR-REV-10: {reason: "Not built yet. Tested by T-332 in M6.", owner: "ai-developer (T-332)"}
+  FR-REV-11: {reason: "Not built yet. Tested by T-227, T-232, T-247, T-253 in M1, M2.", owner: "ai-tester"}
+  NFR-01: {reason: "Not built yet. Tested by T-293, T-305, T-335 in M4, M5, M6.", owner: "ai-tester"}
+  NFR-02: {reason: "Not built yet. Tested by T-293, T-305 in M4, M5.", owner: "ai-tester"}
+  NFR-03: {reason: "Not built yet. Tested by T-293, T-303, T-305 in M4, M5.", owner: "ai-tester"}
+  NFR-04: {reason: "Not built yet. Tested by T-293, T-305, T-323 in M4, M5, M6.", owner: "ai-tester"}
+  NFR-05: {reason: "Not built yet. Tested by T-293, T-305 in M4, M5.", owner: "ai-tester"}
+  NFR-06: {reason: "Not built yet. Tested by T-293, T-305 in M4, M5.", owner: "ai-tester"}
+  NFR-07: {reason: "Not built yet. Tested by T-275, T-305, T-334 in M3, M5, M6.", owner: "ai-tester"}
+  NFR-08: {reason: "Not built yet. Tested by T-232, T-272 in M1, M3.", owner: "ai-tester"}
+  NFR-09: {reason: "Not built yet. Tested by T-294, T-295, T-302, T-303 in M4, M5.", owner: "ai-tester"}
+  NFR-10: {reason: "Not built yet. Tested by T-282, T-300, T-306 in M5.", owner: "ai-devops (T-282)"}
+  NFR-11: {reason: "Not built yet. Tested by T-271, T-284, T-306, T-329 in M3, M5, M6.", owner: "ai-tester"}
+  NFR-12: {reason: "Not built yet. Tested by T-295, T-303 in M4, M5.", owner: "ai-tester"}
+  NFR-13: {reason: "Not built yet. Tested by T-320 in M6.", owner: "person (T-320)"}
+  NFR-14: {reason: "Not built yet. Tested by T-225, T-243, T-253 in M2.", owner: "ai-tester"}
+  NFR-15: {reason: "Not built yet. Tested by T-266, T-287, T-327 in M3, M4, M6.", owner: "ai-developer (T-266)"}
+  NFR-16: {reason: "Not built yet. Tested by T-230, T-273, T-300, T-333 in M3, M5, M6.", owner: "ai-tester"}
+  NFR-17: {reason: "Not built yet. Tested by T-334 in M6.", owner: "person (T-334)"}
+  NFR-18: {reason: "Not built yet. Tested by T-232, T-254, T-289, T-307, T-323 in M1, M2, M4, M5, M6.", owner: "ai-tester"}
+  NFR-20: {reason: "Not built yet. Tested by T-233, T-253, T-273, T-307 in M1, M3, M5.", owner: "ai-tester"}
+  NFR-21: {reason: "Not built yet. Tested by T-246, T-303 in M2, M5.", owner: "ai-developer (T-246)"}
+  NFR-22: {reason: "Not built yet. Tested by T-332, T-335 in M6.", owner: "ai-developer (T-332)"}
+  approveSummary: {reason: "Not built yet. Tested by T-233, T-253 in M1, M2.", owner: "ai-tester"}
+  cancelSummaryJob: {reason: "Not built yet. Tested by T-350 in M7.", owner: "ai-developer (T-350)"}
+  getHealth: {reason: "Not built yet. Tested by T-233 in M1.", owner: "ai-tester"}
+  getJobProvenance: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}
+  getOperatorJob: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}
+  getSummary: {reason: "Not built yet. Tested by T-233 in M1.", owner: "ai-tester"}
+  getSummaryJob: {reason: "Not built yet. Tested by T-233 in M1.", owner: "ai-tester"}
+  liftLegalHold: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}
+  listJobAuditEvents: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}
+  listOwnJobs: {reason: "Not built yet. Tested by T-253 in M2.", owner: "ai-tester"}
+  placeLegalHold: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}
+  rejectSummary: {reason: "Not built yet. Tested by T-253 in M2.", owner: "ai-tester"}
+  replayJob: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}
+  requestSummary: {reason: "Not built yet. Tested by T-233 in M1.", owner: "ai-tester"}
+  saveSummaryEdit: {reason: "Not built yet. Tested by T-253 in M2.", owner: "ai-tester"}
+  settleFailedFiling: {reason: "Not built yet. Tested by T-273 in M3.", owner: "ai-tester"}

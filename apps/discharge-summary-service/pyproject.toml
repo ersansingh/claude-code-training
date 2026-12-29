@@ -1,0 +1,33 @@
+[project]
+name = "discharge-summary-service"
+version = "0.1.0"
+description = "Drafts discharge summaries with Claude; files only what a clinician approved, once"
+requires-python = ">=3.12"
+# psycopg, the OpenTelemetry SDK and boto3 are declared but not yet locked: run `./gradlew uvLock` (T-203).
+# Only their adapters import them, when used, so that everything else loads without them.
+dependencies = [
+    "anthropic>=2.22,<3",
+    "boto3>=1.35",
+    "common-api",
+    "common-logging",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "opentelemetry-exporter-otlp-proto-http>=1.30",
+    "opentelemetry-sdk>=1.30",
+    "psycopg[binary,pool]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "PyJWT[crypto]>=2.15,<3",
+    "uvicorn>=0.32",
+]
+
+[tool.uv.sources]
+common-api = { workspace = true }
+common-logging = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/discharge_summary_service"]
