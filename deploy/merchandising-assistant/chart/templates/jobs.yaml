@@ -1,0 +1,83 @@
+# Implements: T-141, T-143, SC-20, SC-24
+# Migrations run before every sync with their own database role; the deletion Job only when an
+# approved request ID is set.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ma-migrate
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "ma.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: job
+    spec:
+      {{- include "ma.jobPod" (dict "root" . "name" "migrate" "account" .Values.serviceAccounts.migrate "dbUser" .Values.dbUsers.migrate "secrets" "" "command" (list "merchandising-assistant" "migrate")) | nindent 6 }}
+{{- /* Operator steps, set by the ma-operator workflow (runbooks). Values reach the command as
+       single arguments, never through a shell. */}}
+{{- $deletion := .Values.deletionJob }}
+{{- $command := list }}
+{{- if eq $deletion.step "request" }}
+{{- $command = list "merchandising-assistant" "deletion" "request" "--requested-by" (required "deletionJob.actor" $deletion.actor) "--subject-file" "/mnt/secrets/deletion-subject" }}
+{{- else if eq $deletion.step "approve" }}
+{{- $command = list "merchandising-assistant" "deletion" "approve" "--id" (required "deletionJob.requestId" $deletion.requestId) "--approved-by" (required "deletionJob.actor" $deletion.actor) "--run" }}
+{{- else if and (eq $deletion.step "") $deletion.requestId }}
+{{- $command = list "merchandising-assistant" "deletion" "run" "--id" $deletion.requestId }}
+{{- else if $deletion.step }}
+{{- fail "deletionJob.step must be request, approve or empty" }}
+{{- end }}
+{{- if $command }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ma-deletion-{{ toJson (list $command $deletion.run) | sha256sum | trunc 8 }}
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.jobs.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "ma.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: job
+    spec:
+      {{- include "ma.jobPod" (dict "root" . "name" "deletion" "account" .Values.serviceAccounts.deletion "dbUser" .Values.dbUsers.deletion "secrets" "deletion" "command" $command) | nindent 6 }}
+{{- end }}
+{{- $discard := .Values.discardJob }}
+{{- $command = list }}
+{{- if eq $discard.step "request" }}
+{{- $command = list "merchandising-assistant" "discard" "request" "--load-id" (required "discardJob.loadId" $discard.loadId) "--reason" (required "discardJob.reason" $discard.reason) "--requested-by" (required "discardJob.actor" $discard.actor) }}
+{{- else if eq $discard.step "approve" }}
+{{- $command = list "merchandising-assistant" "discard" "approve" "--load-id" (required "discardJob.loadId" $discard.loadId) "--approved-by" (required "discardJob.actor" $discard.actor) }}
+{{- else if $discard.step }}
+{{- fail "discardJob.step must be request, approve or empty" }}
+{{- end }}
+{{- if $command }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ma-discard-{{ toJson (list $command $discard.run) | sha256sum | trunc 8 }}
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.jobs.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "ma.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: job
+    spec:
+      {{- include "ma.jobPod" (dict "root" . "name" "discard" "account" .Values.serviceAccounts.worker "dbUser" .Values.dbUsers.worker "secrets" "" "command" $command) | nindent 6 }}
+{{- end }}

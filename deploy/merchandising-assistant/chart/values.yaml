@@ -1,0 +1,112 @@
+# Implements: T-139, T-141, SC-17, SC-27, SC-28, SC-30
+# Defaults shared by every environment; environment files are deploy/merchandising-assistant/<env>/values.yaml.
+# "platform" keeps this app off the eu-west-1 platform: every environment file must say "us".
+platform: us
+
+image:
+  repository: ""            # <account>.dkr.ecr.us-east-1.amazonaws.com/merchandising-assistant
+  tag: ""                   # git commit SHA; changed only by the promotion PR (never "latest")
+  pullPolicy: IfNotPresent
+
+containerPort: 8000
+
+# EKS Pod Identity associations (Terraform modules/pipeline-app) bind one IAM role to each name.
+serviceAccounts:
+  web: merchandising-assistant
+  worker: ma-worker
+  maintenance: ma-maintenance
+  deletion: ma-deletion
+  migrate: ma-migrate
+
+# Database login of each workload (deploy/merchandising-assistant/db/bootstrap.sql).
+dbUsers:
+  web: ma_web_login
+  worker: ma_worker_login
+  maintenance: ma_retention_login
+  deletion: ma_deletion_login
+  migrate: ma_migrate
+
+# Non-secret configuration of every workload.
+config:
+  MA_ENVIRONMENT: dev
+  MA_STORE_BACKEND: postgres
+  MA_MODEL_BACKEND: anthropic
+  MA_IDENTITY_BACKEND: oidc     # web needs MA_OIDC_ISSUER, _CLIENT_ID, _CLIENT_SECRET and _REDIRECT_URI
+  MA_DB_HOST: ""
+  MA_DB_AUTH: iam
+  AWS_REGION: us-east-1
+  PGSSLROOTCERT: /etc/ssl/rds/global-bundle.pem
+
+web:
+  replicaCount: 2
+  env: {}                       # MA_OIDC_*; MA_ROLE_GROUPS (role=group,...) unless groups are named like roles
+  resources:
+    requests: {cpu: 250m, memory: 384Mi}
+    limits: {memory: 768Mi}
+
+worker:
+  env: {}                       # MA_RAW_BUCKET, MA_QUEUE_URL, MA_ALERT_TOPIC_ARN
+  heartbeatMaxAgeSeconds: 1200
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 2Gi}
+
+jobs:
+  env: {}                       # MA_RAW_BUCKET, MA_DIGEST_BUCKET
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  activeDeadlineSeconds: 7200
+  schedules:
+    digest: "30 6 * * *"
+    reconcile: "0 8 * * *"
+    reports: "0 11 * * *"
+    retention: "0 9 * * *"
+    sample: "0 10 1 * *"
+
+# Operator steps. Set in an environment's values file only by the ma-operator workflow, which opens a
+# pull request; another person approves it (runbooks/deletion-request.md, blocked-dataset.md).
+deletionJob:
+  step: ""        # request | approve (approves, then runs); empty with a requestId runs it again
+  requestId: ""
+  actor: ""       # the person asking or approving; the app refuses the same name for both
+  run: ""         # workflow run, so that every step is a new Job
+discardJob:
+  step: ""        # request | approve
+  loadId: ""
+  reason: ""      # no personal data
+  actor: ""
+  run: ""
+
+secrets:
+  enabled: true
+  web: []
+  worker: []
+  deletion: []
+
+podAnnotations: {}
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  minAvailable: 1
+
+ingress:
+  enabled: true
+  className: alb
+  host: ""
+  certificateArn: ""
+  groupName: ""
+
+networkPolicy:
+  enabled: true
+  ingressCidrs: []
+  databaseCidrs: []
+  dnsNamespace: kube-system
+
+tmpSizeLimit: 512Mi
+terminationGracePeriodSeconds: 60

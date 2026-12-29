@@ -1,0 +1,11 @@
+version: "1"
+dataset: stock_level
+source_table: erp.stock_level
+target: curated.stock_level
+owner: ERP owner
+key: [store_id, product_id]
+references: {product_id: product, store_id: store}
+columns:
+  store_id: {type: identifier}
+  product_id: {type: identifier}
+  quantity: {type: quantity}

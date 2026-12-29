@@ -1,0 +1,108 @@
+# Implements: T-141, T-140, SC-27, NFR-06
+# The web workload serves HTTPS with a certificate made at start-up; the ALB does not verify it
+# but the hop is encrypted (SC-27).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ma.name" . }}
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.web.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels:
+      {{- include "ma.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        {{- include "ma.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: web
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccounts.web }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "ma.podSecurityContext" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "ma.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: web
+      initContainers:
+        - name: tls
+          image: {{ include "ma.image" . }}
+          command:
+            - openssl
+            - req
+            - -x509
+            - -newkey
+            - rsa:2048
+            - -nodes
+            - -days
+            - "397"
+            - -subj
+            - /CN=merchandising-assistant
+            - -keyout
+            - /tls/tls.key
+            - -out
+            - /tls/tls.crt
+          securityContext:
+            {{- include "ma.containerSecurityContext" . | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: tls, mountPath: /tls}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: web
+          image: {{ include "ma.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - {name: https, containerPort: {{ .Values.containerPort }}, protocol: TCP}
+          env:
+            {{- include "ma.env" (dict "root" . "env" .Values.web.env "dbUser" .Values.dbUsers.web "secrets" "web" "pipeline" false) | nindent 12 }}
+            - name: MA_TLS_CERT_FILE
+              value: /tls/tls.crt
+            - name: MA_TLS_KEY_FILE
+              value: /tls/tls.key
+          securityContext:
+            {{- include "ma.containerSecurityContext" . | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /health, port: https, scheme: HTTPS}
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: {path: /health, port: https, scheme: HTTPS}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: https, scheme: HTTPS}
+            periodSeconds: 20
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+            {{- include "ma.volumeMounts" (dict "root" . "secrets" "web") | nindent 12 }}
+      volumes:
+        - name: tls
+          emptyDir: {sizeLimit: 8Mi, medium: Memory}
+        {{- include "ma.volumes" (dict "root" . "secrets" "web") | nindent 8 }}

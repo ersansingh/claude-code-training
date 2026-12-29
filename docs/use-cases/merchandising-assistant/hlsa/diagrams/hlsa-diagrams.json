@@ -1,0 +1,1279 @@
+{
+ "file": "merchandising-assistant-architecture",
+ "diagrams": [
+  {
+   "name": "context",
+   "title": "D-01 System context",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "merch",
+     "label": "Merchandiser",
+     "type": "person",
+     "layer": 0,
+     "order": 0
+    },
+    {
+     "id": "steward",
+     "label": "Data steward",
+     "type": "person",
+     "layer": 0,
+     "order": 1
+    },
+    {
+     "id": "auditor",
+     "label": "Auditor",
+     "type": "person",
+     "layer": 0,
+     "order": 2
+    },
+    {
+     "id": "eng",
+     "label": "Data engineer",
+     "type": "person",
+     "layer": 0,
+     "order": 3
+    },
+    {
+     "id": "sys",
+     "label": "Merchandising Assistant",
+     "type": "system",
+     "layer": 1,
+     "order": 1.5
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider (INT-05)",
+     "type": "security",
+     "layer": 2,
+     "order": 0
+    },
+    {
+     "id": "claude",
+     "label": "Claude API (INT-04)",
+     "type": "ai",
+     "layer": 2,
+     "order": 1
+    },
+    {
+     "id": "pos",
+     "label": "Store POS systems (INT-01)",
+     "type": "external",
+     "layer": 2,
+     "order": 2
+    },
+    {
+     "id": "erp",
+     "label": "ERP (INT-02)",
+     "type": "external",
+     "layer": 2,
+     "order": 3
+    },
+    {
+     "id": "sup",
+     "label": "Suppliers (INT-03)",
+     "type": "external",
+     "layer": 2,
+     "order": 4
+    },
+    {
+     "id": "notify",
+     "label": "Email or chat (A-8)",
+     "type": "external",
+     "layer": 2,
+     "order": 5
+    }
+   ],
+   "edges": [
+    {
+     "from": "merch",
+     "to": "sys",
+     "label": "ask, give feedback"
+    },
+    {
+     "from": "steward",
+     "to": "sys",
+     "label": "review, replay"
+    },
+    {
+     "from": "auditor",
+     "to": "sys",
+     "label": "trace an answer"
+    },
+    {
+     "from": "eng",
+     "to": "sys",
+     "label": "backfill"
+    },
+    {
+     "from": "sys",
+     "to": "idp",
+     "label": "OIDC sign-in"
+    },
+    {
+     "from": "sys",
+     "to": "claude",
+     "both": true,
+     "label": "masked question, aggregates"
+    },
+    {
+     "from": "pos",
+     "to": "sys",
+     "label": "change data capture"
+    },
+    {
+     "from": "erp",
+     "to": "sys",
+     "label": "change data capture"
+    },
+    {
+     "from": "sup",
+     "to": "sys",
+     "label": "files under contract"
+    },
+    {
+     "from": "sys",
+     "to": "notify",
+     "dashed": true,
+     "label": "alerts"
+    }
+   ]
+  },
+  {
+   "name": "containers-assistant",
+   "title": "D-02 Containers: assistant",
+   "direction": "LR",
+   "groups": [
+    {
+     "id": "users",
+     "label": "Users"
+    },
+    {
+     "id": "app",
+     "label": "EKS: merchandising-assistant"
+    },
+    {
+     "id": "data",
+     "label": "Data subnets"
+    },
+    {
+     "id": "third",
+     "label": "Third parties"
+    }
+   ],
+   "nodes": [
+    {
+     "id": "user",
+     "label": "Signed-in user",
+     "type": "person",
+     "layer": 0,
+     "order": 1,
+     "group": "users"
+    },
+    {
+     "id": "c16",
+     "label": "C-16 Web UI",
+     "type": "app",
+     "layer": 1,
+     "order": 1,
+     "tech": "server-rendered HTML",
+     "group": "app"
+    },
+    {
+     "id": "c17",
+     "label": "C-17 API and access control",
+     "type": "service",
+     "layer": 2,
+     "order": 1,
+     "tech": "FastAPI, OIDC",
+     "group": "app"
+    },
+    {
+     "id": "c18",
+     "label": "C-18 Assistant orchestrator",
+     "type": "ai",
+     "layer": 3,
+     "order": 0,
+     "tech": "Anthropic SDK",
+     "group": "app"
+    },
+    {
+     "id": "c05",
+     "label": "C-05 Minimisation and redaction",
+     "type": "security",
+     "layer": 3,
+     "order": 1,
+     "tech": "Python library",
+     "group": "app"
+    },
+    {
+     "id": "c13",
+     "label": "C-13 Evaluation harness",
+     "type": "service",
+     "layer": 2,
+     "order": 3,
+     "tech": "release gate, CI"
+    },
+    {
+     "id": "c11",
+     "label": "C-11 Metric query",
+     "type": "service",
+     "layer": 4,
+     "order": 0,
+     "tech": "parameterised SQL",
+     "group": "app"
+    },
+    {
+     "id": "c12",
+     "label": "C-12 Grounding and provenance writer",
+     "type": "service",
+     "layer": 4,
+     "order": 1,
+     "tech": "Python module",
+     "group": "app"
+    },
+    {
+     "id": "c09",
+     "label": "C-09 Curated store",
+     "type": "datastore",
+     "layer": 5,
+     "order": 0,
+     "tech": "RDS PostgreSQL 17",
+     "group": "data"
+    },
+    {
+     "id": "c10",
+     "label": "C-10 Lineage and provenance store",
+     "type": "datastore",
+     "layer": 5,
+     "order": 1,
+     "tech": "PostgreSQL",
+     "group": "data"
+    },
+    {
+     "id": "c20",
+     "label": "C-20 Pipeline working store",
+     "type": "datastore",
+     "layer": 5,
+     "order": 2,
+     "tech": "work requests",
+     "group": "data"
+    },
+    {
+     "id": "claude",
+     "label": "Claude API",
+     "type": "ai",
+     "layer": 5,
+     "order": 3.5,
+     "tech": "claude-sonnet-5-6",
+     "group": "third"
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider",
+     "type": "security",
+     "layer": 0,
+     "order": 3,
+     "group": "third"
+    }
+   ],
+   "edges": [
+    {
+     "from": "user",
+     "to": "c16",
+     "label": "HTTPS"
+    },
+    {
+     "from": "c16",
+     "to": "c17",
+     "label": "forms, JSON"
+    },
+    {
+     "from": "c17",
+     "to": "idp",
+     "label": "OIDC code + PKCE"
+    },
+    {
+     "from": "c17",
+     "to": "c05",
+     "label": "mask question"
+    },
+    {
+     "from": "c17",
+     "to": "c18",
+     "label": "ask"
+    },
+    {
+     "from": "c18",
+     "to": "claude",
+     "both": true,
+     "label": "HTTPS: messages"
+    },
+    {
+     "from": "c18",
+     "to": "c11",
+     "label": "tool calls"
+    },
+    {
+     "from": "c18",
+     "to": "c12",
+     "label": "answer template"
+    },
+    {
+     "from": "c11",
+     "to": "c09",
+     "label": "read only"
+    },
+    {
+     "from": "c12",
+     "to": "c10",
+     "label": "insert only"
+    },
+    {
+     "from": "c17",
+     "to": "c20",
+     "label": "requests, sessions, limits"
+    },
+    {
+     "from": "c17",
+     "to": "c10",
+     "label": "read history"
+    },
+    {
+     "from": "c13",
+     "to": "c18",
+     "dashed": true,
+     "label": "golden questions"
+    }
+   ]
+  },
+  {
+   "name": "containers-pipeline",
+   "title": "D-03 Containers: data pipeline",
+   "direction": "LR",
+   "groups": [
+    {
+     "id": "src",
+     "label": "Sources"
+    },
+    {
+     "id": "aws",
+     "label": "AWS managed ingestion"
+    },
+    {
+     "id": "worker",
+     "label": "EKS: pipeline worker and jobs"
+    },
+    {
+     "id": "data",
+     "label": "Data stores"
+    }
+   ],
+   "nodes": [
+    {
+     "id": "pos",
+     "label": "POS and ERP databases",
+     "type": "external",
+     "layer": 0,
+     "order": 0,
+     "group": "src"
+    },
+    {
+     "id": "sup",
+     "label": "Suppliers",
+     "type": "external",
+     "layer": 0,
+     "order": 2,
+     "group": "src"
+    },
+    {
+     "id": "c15",
+     "label": "C-15 Stand-ins and synthetic data",
+     "type": "service",
+     "layer": 0,
+     "order": 4,
+     "tech": "non-production only"
+    },
+    {
+     "id": "c01",
+     "label": "C-01 Source capture",
+     "type": "service",
+     "layer": 1,
+     "order": 0,
+     "tech": "AWS DMS",
+     "group": "aws"
+    },
+    {
+     "id": "c03",
+     "label": "C-03 Supplier intake",
+     "type": "queue",
+     "layer": 1,
+     "order": 2,
+     "tech": "SFTP, S3, SQS",
+     "group": "aws"
+    },
+    {
+     "id": "c02",
+     "label": "C-02 Raw store",
+     "type": "datastore",
+     "layer": 2,
+     "order": 1,
+     "tech": "S3, own KMS key, versioned",
+     "group": "aws"
+    },
+    {
+     "id": "c04",
+     "label": "C-04 Ingest and contract validator",
+     "type": "service",
+     "layer": 3,
+     "order": 0,
+     "tech": "Python",
+     "group": "worker"
+    },
+    {
+     "id": "c05",
+     "label": "C-05 Minimisation and redaction",
+     "type": "security",
+     "layer": 3,
+     "order": 1,
+     "tech": "Python library",
+     "group": "worker"
+    },
+    {
+     "id": "c08",
+     "label": "C-08 Entity resolution",
+     "type": "service",
+     "layer": 3,
+     "order": 2,
+     "tech": "Python",
+     "group": "worker"
+    },
+    {
+     "id": "c19",
+     "label": "C-19 Trace and raw access broker",
+     "type": "service",
+     "layer": 3,
+     "order": 3,
+     "tech": "Python",
+     "group": "worker"
+    },
+    {
+     "id": "c06",
+     "label": "C-06 Quality gate and publisher",
+     "type": "service",
+     "layer": 4,
+     "order": 0,
+     "tech": "Python + SQL",
+     "group": "worker"
+    },
+    {
+     "id": "c07",
+     "label": "C-07 Quarantine and review",
+     "type": "service",
+     "layer": 4,
+     "order": 2,
+     "tech": "Python",
+     "group": "worker"
+    },
+    {
+     "id": "c14",
+     "label": "C-14 Data observability",
+     "type": "service",
+     "layer": 4,
+     "order": 3,
+     "tech": "CloudWatch, SNS"
+    },
+    {
+     "id": "c20",
+     "label": "C-20 Pipeline working store",
+     "type": "datastore",
+     "layer": 5,
+     "order": 1,
+     "tech": "staged, quarantine, ops",
+     "group": "data"
+    },
+    {
+     "id": "c09",
+     "label": "C-09 Curated store",
+     "type": "datastore",
+     "layer": 5,
+     "order": 0,
+     "tech": "RDS PostgreSQL",
+     "group": "data"
+    },
+    {
+     "id": "c10",
+     "label": "C-10 Lineage and provenance store",
+     "type": "datastore",
+     "layer": 5,
+     "order": 2,
+     "tech": "lineage, audit",
+     "group": "data"
+    }
+   ],
+   "edges": [
+    {
+     "from": "pos",
+     "to": "c01",
+     "label": "CDC"
+    },
+    {
+     "from": "sup",
+     "to": "c03",
+     "label": "CSV over SFTP"
+    },
+    {
+     "from": "c01",
+     "to": "c02",
+     "label": "Parquet"
+    },
+    {
+     "from": "c03",
+     "to": "c02",
+     "label": "object + event"
+    },
+    {
+     "from": "c15",
+     "to": "c02",
+     "dashed": true,
+     "label": "synthetic files"
+    },
+    {
+     "from": "c02",
+     "to": "c04",
+     "label": "read object"
+    },
+    {
+     "from": "c04",
+     "to": "c05",
+     "label": "allow-list"
+    },
+    {
+     "from": "c04",
+     "to": "c20",
+     "label": "staged rows"
+    },
+    {
+     "from": "c06",
+     "to": "c20",
+     "label": "checks"
+    },
+    {
+     "from": "c06",
+     "to": "c09",
+     "label": "publish"
+    },
+    {
+     "from": "c06",
+     "to": "c10",
+     "label": "lineage"
+    },
+    {
+     "from": "c08",
+     "to": "c09",
+     "label": "crosswalk"
+    },
+    {
+     "from": "c07",
+     "to": "c20",
+     "label": "corrections"
+    },
+    {
+     "from": "c19",
+     "to": "c02",
+     "label": "re-checked requests"
+    },
+    {
+     "from": "c19",
+     "to": "c20",
+     "label": "results"
+    },
+    {
+     "from": "c06",
+     "to": "c14",
+     "label": "gate events"
+    },
+    {
+     "from": "pos",
+     "to": "c02",
+     "label": "owner: extracts, totals",
+     "dashed": true
+    },
+    {
+     "from": "c06",
+     "to": "c02",
+     "label": "deletion job, own role",
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "name": "seq-cdc",
+   "title": "D-04 CDC change to publication",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "dms",
+     "label": "C-01 Source capture",
+     "type": "service"
+    },
+    {
+     "id": "raw",
+     "label": "C-02 Raw store",
+     "type": "datastore"
+    },
+    {
+     "id": "ing",
+     "label": "C-04 Validator",
+     "type": "service"
+    },
+    {
+     "id": "gate",
+     "label": "C-06 Gate and publisher",
+     "type": "service"
+    },
+    {
+     "id": "cur",
+     "label": "C-09 Curated store",
+     "type": "datastore"
+    },
+    {
+     "id": "obs",
+     "label": "C-14 Observability",
+     "type": "service"
+    }
+   ],
+   "messages": [
+    {
+     "from": "dms",
+     "to": "raw",
+     "label": "change file + watermark"
+    },
+    {
+     "from": "ing",
+     "to": "raw",
+     "label": "poll, register by SHA-256"
+    },
+    {
+     "from": "ing",
+     "to": "ing",
+     "label": "check schema and contract; parse allowed columns (C-05)"
+    },
+    {
+     "from": "ing",
+     "to": "gate",
+     "label": "staged batch"
+    },
+    {
+     "from": "gate",
+     "to": "gate",
+     "label": "key, validity, consistency, redaction, volume, freshness"
+    },
+    {
+     "from": "gate",
+     "to": "cur",
+     "label": "one transaction: merge, aggregates, lineage, publish ID"
+    },
+    {
+     "from": "gate",
+     "to": "obs",
+     "label": "gate results, watermark",
+     "alt_end": true
+    },
+    {
+     "from": "gate",
+     "to": "obs",
+     "label": "blocking failure: dataset, check, count",
+     "alt": "schema, key or redaction check fails"
+    },
+    {
+     "from": "obs",
+     "to": "obs",
+     "label": "alert steward within 5 minutes"
+    },
+    {
+     "from": "gate",
+     "to": "cur",
+     "label": "nothing written: last publication stays, later batches held",
+     "alt_end": true
+    }
+   ]
+  },
+  {
+   "name": "seq-supplier",
+   "title": "D-05 Supplier file rejected and replayed",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "sup",
+     "label": "Supplier",
+     "type": "external"
+    },
+    {
+     "id": "in",
+     "label": "C-03 Supplier intake",
+     "type": "queue"
+    },
+    {
+     "id": "ing",
+     "label": "C-04 Validator",
+     "type": "service"
+    },
+    {
+     "id": "obs",
+     "label": "C-14 Observability",
+     "type": "service"
+    },
+    {
+     "id": "st",
+     "label": "Data steward",
+     "type": "person"
+    },
+    {
+     "id": "rev",
+     "label": "C-07 Review",
+     "type": "service"
+    },
+    {
+     "id": "gate",
+     "label": "C-06 Gate and publisher",
+     "type": "service"
+    }
+   ],
+   "messages": [
+    {
+     "from": "sup",
+     "to": "in",
+     "label": "SFTP with supplier key, own prefix"
+    },
+    {
+     "from": "in",
+     "to": "ing",
+     "label": "SQS message"
+    },
+    {
+     "from": "ing",
+     "to": "ing",
+     "label": "hash seen before: record and stop"
+    },
+    {
+     "from": "ing",
+     "to": "obs",
+     "label": "reject file: contract version, violation",
+     "alt": "column renamed or missing"
+    },
+    {
+     "from": "obs",
+     "to": "st",
+     "label": "alert within 5 minutes"
+    },
+    {
+     "from": "st",
+     "to": "rev",
+     "label": "approve new contract version or obtain corrected file"
+    },
+    {
+     "from": "rev",
+     "to": "ing",
+     "label": "replay held file",
+     "alt_end": true
+    },
+    {
+     "from": "ing",
+     "to": "gate",
+     "label": "staged rows"
+    },
+    {
+     "from": "gate",
+     "to": "gate",
+     "label": "run checks, publish once per business key"
+    }
+   ]
+  },
+  {
+   "name": "seq-ask",
+   "title": "D-06 Ask a question",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "u",
+     "label": "Merchandiser",
+     "type": "person"
+    },
+    {
+     "id": "api",
+     "label": "C-17 API",
+     "type": "service"
+    },
+    {
+     "id": "orch",
+     "label": "C-18 Orchestrator",
+     "type": "ai"
+    },
+    {
+     "id": "cl",
+     "label": "Claude API",
+     "type": "ai"
+    },
+    {
+     "id": "mq",
+     "label": "C-11 Metric query",
+     "type": "service"
+    },
+    {
+     "id": "gr",
+     "label": "C-12 Grounding",
+     "type": "service"
+    },
+    {
+     "id": "au",
+     "label": "C-10 Provenance",
+     "type": "datastore"
+    }
+   ],
+   "messages": [
+    {
+     "from": "u",
+     "to": "api",
+     "label": "question"
+    },
+    {
+     "from": "api",
+     "to": "orch",
+     "label": "masked question, pinned publish IDs"
+    },
+    {
+     "from": "orch",
+     "to": "cl",
+     "label": "question + tool definitions"
+    },
+    {
+     "from": "cl",
+     "to": "orch",
+     "label": "tool_use: query_metric",
+     "reply": true
+    },
+    {
+     "from": "orch",
+     "to": "mq",
+     "label": "validated parameters"
+    },
+    {
+     "from": "mq",
+     "to": "orch",
+     "label": "result cells, coverage, as-of",
+     "reply": true
+    },
+    {
+     "from": "orch",
+     "to": "cl",
+     "label": "tool_result"
+    },
+    {
+     "from": "cl",
+     "to": "orch",
+     "label": "answer template with cell references",
+     "reply": true
+    },
+    {
+     "from": "orch",
+     "to": "gr",
+     "label": "template + results"
+    },
+    {
+     "from": "gr",
+     "to": "au",
+     "label": "insert provenance, commit"
+    },
+    {
+     "from": "gr",
+     "to": "api",
+     "label": "values inserted, as-of, datasets",
+     "reply": true
+    },
+    {
+     "from": "api",
+     "to": "u",
+     "label": "answer",
+     "reply": true,
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "u",
+     "label": "error, no partial answer",
+     "reply": true,
+     "alt": "Claude timeout, 429 or 5xx after one retry, or refusal (no fallback by default)"
+    },
+    {
+     "from": "api",
+     "to": "u",
+     "label": "no answer (BR-07)",
+     "reply": true,
+     "alt": "provenance write fails, or unsupported number or text"
+    }
+   ]
+  },
+  {
+   "name": "seq-audit",
+   "title": "D-07 Audit an answer",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "a",
+     "label": "Auditor",
+     "type": "person"
+    },
+    {
+     "id": "api",
+     "label": "C-17 API",
+     "type": "service"
+    },
+    {
+     "id": "au",
+     "label": "C-10 Lineage and provenance",
+     "type": "datastore"
+    },
+    {
+     "id": "ops",
+     "label": "C-20 Work requests",
+     "type": "datastore"
+    },
+    {
+     "id": "br",
+     "label": "C-19 Trace broker",
+     "type": "service"
+    },
+    {
+     "id": "raw",
+     "label": "C-02 Raw store",
+     "type": "datastore"
+    }
+   ],
+   "messages": [
+    {
+     "from": "a",
+     "to": "api",
+     "label": "answer ID"
+    },
+    {
+     "from": "api",
+     "to": "au",
+     "label": "read provenance record"
+    },
+    {
+     "from": "api",
+     "to": "ops",
+     "label": "create trace request"
+    },
+    {
+     "from": "br",
+     "to": "ops",
+     "label": "take request"
+    },
+    {
+     "from": "br",
+     "to": "br",
+     "label": "re-check type, target and limits"
+    },
+    {
+     "from": "br",
+     "to": "au",
+     "label": "re-run stored query at stored publish IDs; follow lineage"
+    },
+    {
+     "from": "br",
+     "to": "raw",
+     "label": "read raw rows"
+    },
+    {
+     "from": "br",
+     "to": "ops",
+     "label": "allow-listed columns only"
+    },
+    {
+     "from": "api",
+     "to": "a",
+     "label": "record, lineage, source rows (within 10 min)",
+     "reply": true,
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "a",
+     "label": "no record exists",
+     "reply": true,
+     "alt": "unknown answer ID"
+    }
+   ]
+  },
+  {
+   "name": "deployment",
+   "title": "D-08 Deployment",
+   "direction": "LR",
+   "groups": [
+    {
+     "id": "corp",
+     "label": "Retailer network"
+    },
+    {
+     "id": "vpc",
+     "label": "AWS VPC, one region, two AZs"
+    },
+    {
+     "id": "appn",
+     "label": "App subnets: EKS namespace",
+     "parent": "vpc"
+    },
+    {
+     "id": "datan",
+     "label": "Database subnets",
+     "parent": "vpc"
+    },
+    {
+     "id": "reg",
+     "label": "AWS regional services"
+    },
+    {
+     "id": "ext",
+     "label": "Internet, via egress firewall"
+    }
+   ],
+   "nodes": [
+    {
+     "id": "users",
+     "label": "Users",
+     "type": "person",
+     "layer": 0,
+     "order": 1,
+     "group": "corp"
+    },
+    {
+     "id": "src",
+     "label": "POS and ERP databases",
+     "type": "external",
+     "layer": 0,
+     "order": 3,
+     "group": "corp",
+     "tech": "owner export job"
+    },
+    {
+     "id": "alb",
+     "label": "Internal ALB",
+     "type": "network",
+     "layer": 1,
+     "order": 1,
+     "tech": "TLS 1.2+",
+     "group": "vpc"
+    },
+    {
+     "id": "dms",
+     "label": "DMS instance, Multi-AZ",
+     "type": "service",
+     "layer": 1,
+     "order": 3,
+     "tech": "C-01",
+     "group": "vpc"
+    },
+    {
+     "id": "web",
+     "label": "Web deployment",
+     "type": "service",
+     "layer": 2,
+     "order": 0.5,
+     "tech": "C-05, C-11, C-12, C-16..C-18",
+     "group": "appn"
+    },
+    {
+     "id": "wrk",
+     "label": "Pipeline worker deployment",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "tech": "C-04..C-08, C-19",
+     "group": "appn"
+    },
+    {
+     "id": "cron",
+     "label": "CronJobs and migration Job",
+     "type": "service",
+     "layer": 2,
+     "order": 3,
+     "tech": "freshness, reconcile, retention",
+     "group": "appn"
+    },
+    {
+     "id": "rds",
+     "label": "RDS for PostgreSQL, Multi-AZ",
+     "type": "datastore",
+     "layer": 3,
+     "order": 1,
+     "tech": "C-09, C-10, C-20",
+     "group": "datan"
+    },
+    {
+     "id": "s3",
+     "label": "S3 raw bucket",
+     "type": "datastore",
+     "layer": 4,
+     "order": 0,
+     "tech": "C-02",
+     "group": "reg"
+    },
+    {
+     "id": "sqs",
+     "label": "SQS queue + DLQ",
+     "type": "queue",
+     "layer": 4,
+     "order": 1,
+     "tech": "C-03",
+     "group": "reg"
+    },
+    {
+     "id": "sns",
+     "label": "CloudWatch + SNS",
+     "type": "service",
+     "layer": 4,
+     "order": 2,
+     "tech": "C-14",
+     "group": "reg"
+    },
+    {
+     "id": "sec",
+     "label": "Secrets Manager + KMS",
+     "type": "security",
+     "layer": 4,
+     "order": 3,
+     "group": "reg",
+     "tech": "separate raw-data key"
+    },
+    {
+     "id": "cl",
+     "label": "Claude API",
+     "type": "ai",
+     "layer": 5,
+     "order": 0,
+     "group": "ext"
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider",
+     "type": "security",
+     "layer": 5,
+     "order": 1,
+     "group": "ext"
+    },
+    {
+     "id": "sup",
+     "label": "Suppliers",
+     "type": "external",
+     "layer": 0,
+     "order": 5
+    },
+    {
+     "id": "sftp",
+     "label": "Supplier SFTP endpoint",
+     "type": "network",
+     "layer": 1,
+     "order": 5,
+     "tech": "C-03, Transfer Family"
+    },
+    {
+     "id": "del",
+     "label": "Deletion job, on approval",
+     "type": "service",
+     "layer": 2,
+     "order": 4,
+     "tech": "C-06, own role",
+     "group": "appn"
+    }
+   ],
+   "edges": [
+    {
+     "from": "users",
+     "to": "alb",
+     "label": "HTTPS"
+    },
+    {
+     "from": "alb",
+     "to": "web",
+     "label": "HTTPS to pod"
+    },
+    {
+     "from": "src",
+     "to": "dms",
+     "label": "TLS"
+    },
+    {
+     "from": "dms",
+     "to": "s3",
+     "label": "Parquet"
+    },
+    {
+     "from": "web",
+     "to": "rds",
+     "label": "IAM auth, TLS"
+    },
+    {
+     "from": "wrk",
+     "to": "rds"
+    },
+    {
+     "from": "cron",
+     "to": "rds"
+    },
+    {
+     "from": "wrk",
+     "to": "s3"
+    },
+    {
+     "from": "wrk",
+     "to": "sqs"
+    },
+    {
+     "from": "wrk",
+     "to": "sns",
+     "dashed": true,
+     "label": "alerts"
+    },
+    {
+     "from": "web",
+     "to": "sec",
+     "label": "secrets"
+    },
+    {
+     "from": "web",
+     "to": "cl",
+     "label": "HTTPS"
+    },
+    {
+     "from": "web",
+     "to": "idp",
+     "label": "OIDC"
+    },
+    {
+     "from": "sup",
+     "to": "sftp",
+     "label": "SFTP, per-supplier key"
+    },
+    {
+     "from": "sftp",
+     "to": "s3",
+     "label": "own prefix, write only"
+    },
+    {
+     "from": "src",
+     "to": "s3",
+     "label": "extracts, totals (put only)",
+     "dashed": true
+    },
+    {
+     "from": "del",
+     "to": "s3",
+     "label": "rewrite, purge versions",
+     "dashed": true
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+# Implements: T-139, T-141
+# prod values for deploy/merchandising-assistant/chart. image.tag changes only by a promotion PR.
+# TODO(platform): account ID, hosts, certificate, IdP, and the Terraform outputs named below.
+platform: us # never remove: it keeps this app off the eu-west-1 platform
+
+image:
+  repository: 222222222222.dkr.ecr.us-east-1.amazonaws.com/merchandising-assistant # TODO(platform)
+  tag: ""
+
+config:
+  MA_ENVIRONMENT: prod
+  MA_LOG_LEVEL: INFO
+  MA_DB_HOST: ma-prod-merchandising-assistant.TODO.us-east-1.rds.amazonaws.com # TODO(platform): database_host
+
+web:
+  env:
+    MA_ALERT_TOPIC_ARN: arn:aws:sns:us-east-1:222222222222:ma-prod-alarms # TODO(platform): alert_topic_arn
+    MA_OIDC_ISSUER: https://sso.example.com # TODO(platform): organisation IdP
+    MA_OIDC_CLIENT_ID: merchandising-assistant
+    MA_OIDC_REDIRECT_URI: https://merchandising.prod.internal.example.com/auth/callback
+
+worker:
+  env:
+    MA_RAW_BUCKET: ma-prod-merchandising-assistant-raw
+    MA_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/222222222222/ma-prod-merchandising-assistant-intake # TODO(platform)
+    MA_ALERT_TOPIC_ARN: arn:aws:sns:us-east-1:222222222222:ma-prod-alarms # TODO(platform)
+
+jobs:
+  env:
+    MA_RAW_BUCKET: ma-prod-merchandising-assistant-raw
+    MA_DIGEST_BUCKET: ma-prod-merchandising-assistant-digest
+
+secrets:
+  enabled: true
+  web:
+    - {objectName: prod/merchandising-assistant/anthropic-api-key, key: anthropic-api-key, env: ANTHROPIC_API_KEY}
+    - {objectName: prod/merchandising-assistant/oidc-client-secret, key: oidc-client-secret, env: MA_OIDC_CLIENT_SECRET}
+    - {objectName: prod/merchandising-assistant/session-keys, key: session-keys, env: MA_SESSION_KEYS}
+  worker:
+    - {objectName: prod/merchandising-assistant/subject-hmac-key, key: subject-hmac-key, env: MA_SUBJECT_HMAC_KEY}
+  deletion:
+    - {objectName: prod/merchandising-assistant/subject-hmac-key, key: subject-hmac-key, env: MA_SUBJECT_HMAC_KEY}
+    # The person's identifier for one request; "cleared" at all other times (runbooks/deletion-request.md).
+    - {objectName: prod/merchandising-assistant/deletion-subject, key: deletion-subject, env: MA_DELETION_SUBJECT}
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+
+podDisruptionBudget:
+  minAvailable: 1
+
+ingress:
+  enabled: true
+  host: merchandising.prod.internal.example.com # TODO(platform): internal zone
+  certificateArn: arn:aws:acm:us-east-1:222222222222:certificate/00000000-0000-0000-0000-000000000000 # TODO(platform)
+
+networkPolicy:
+  enabled: true
+  ingressCidrs: [10.140.0.0/20, 10.140.16.0/20]
+  databaseCidrs: [10.140.64.0/24, 10.140.65.0/24]

@@ -32,6 +32,13 @@ resource "aws_db_parameter_group" "this" {
     name  = "log_min_duration_statement"
     value = "1000"
   }
+  dynamic "parameter" {
+    for_each = var.extra_parameters
+    content {
+      name  = parameter.key
+      value = parameter.value
+    }
+  }
 }
 
 resource "aws_db_instance" "this" {

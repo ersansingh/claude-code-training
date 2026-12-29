@@ -1,0 +1,13 @@
+# HLSA 6.3: effort starts at low and is compared with medium on the evaluation set.
+name: effort-low-vs-medium
+hypothesis: medium effort answers more evaluation questions correctly than low within the latency limit
+source: ADR-11
+variants:
+  A: {MA_EFFORT: low}
+  B: {MA_EFFORT: medium}
+primary: {metric: success, kind: proportion, direction: higher}
+guardrails:
+  - {metric: latency_ms, kind: continuous, direction: lower, max_regression: 0.2}
+  - {metric: cost_usd, kind: continuous, direction: lower, max_regression: 0.5}
+alpha: 0.05
+min_samples: 200

@@ -1,0 +1,12 @@
+# Implements: T-139
+# prod-us overrides for the Argo CD chart.
+global:
+  domain: argocd-us.prod.internal.example.com      # TODO(platform): internal DNS name
+configs:
+  rbac:
+    # SSO groups (GitHub org teams through the OIDC provider). Everyone else is read-only.
+    policy.csv: |
+      p, role:deployer, applications, get, workloads-us/*, allow
+      p, role:deployer, applications, sync, workloads-us/*, allow
+      g, ersansingh:platform-admins, role:admin
+      g, ersansingh:release-managers, role:deployer

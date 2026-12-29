@@ -1,0 +1,11 @@
+version: "1"
+dataset: store
+source_table: erp.store
+target: curated.store
+owner: ERP owner
+key: [store_id]
+columns:
+  store_id: {type: identifier}
+  pos_code: {type: identifier, required: false}
+  name: {type: text}
+  timezone: {type: text, required: false}

@@ -159,6 +159,18 @@ resource "aws_cloudtrail" "this" {
   cloud_watch_logs_group_arn    = "${aws_cloudwatch_log_group.trail.arn}:*"
   cloud_watch_logs_role_arn     = aws_iam_role.trail.arn
   depends_on                    = [aws_s3_bucket_policy.trail]
+
+  dynamic "event_selector" {
+    for_each = length(var.data_event_bucket_arns) == 0 ? [] : [var.data_event_bucket_arns]
+    content {
+      read_write_type           = "All"
+      include_management_events = true
+      data_resource {
+        type   = "AWS::S3::Object"
+        values = [for arn in event_selector.value : "${arn}/"]
+      }
+    }
+  }
 }
 
 locals {

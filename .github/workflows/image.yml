@@ -50,6 +50,7 @@ jobs:
         run: |
           if [ "$EVENT" = workflow_dispatch ]; then
             [[ "$INPUT_APP" =~ ^[a-z0-9][a-z0-9-]*$ && -f "apps/$INPUT_APP/Dockerfile" ]] || { echo "::error::unknown app"; exit 1; }
+            ! grep -qs '^platform:' "deploy/$INPUT_APP/dev/values.yaml" || { echo "::error::use the image-us workflow"; exit 1; }
             echo "apps=[\"$INPUT_APP\"]" >> "$GITHUB_OUTPUT"
           else
             echo "apps=${AFFECTED:-[]}" >> "$GITHUB_OUTPUT"

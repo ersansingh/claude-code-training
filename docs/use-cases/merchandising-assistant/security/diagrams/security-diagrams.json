@@ -1,0 +1,1293 @@
+{
+ "file": "merchandising-assistant-security-architecture",
+ "diagrams": [
+  {
+   "name": "zones",
+   "title": "S-01 Trust zones",
+   "direction": "LR",
+   "groups": [
+    {
+     "id": "z1",
+     "label": "Z-01 Untrusted",
+     "zone": "untrusted"
+    },
+    {
+     "id": "z7",
+     "label": "Z-07 Retailer source systems",
+     "zone": "third-party"
+    },
+    {
+     "id": "z3",
+     "label": "Z-03 Edge",
+     "zone": "edge"
+    },
+    {
+     "id": "z4",
+     "label": "Z-04 Application (EKS and managed capture)",
+     "zone": "app"
+    },
+    {
+     "id": "z5",
+     "label": "Z-05 Restricted data",
+     "zone": "data"
+    },
+    {
+     "id": "z2",
+     "label": "Z-02 Third party",
+     "zone": "third-party"
+    },
+    {
+     "id": "z6",
+     "label": "Z-06 Management",
+     "zone": "mgmt"
+    }
+   ],
+   "nodes": [
+    {
+     "id": "users",
+     "label": "Users and browsers",
+     "type": "person",
+     "layer": 0,
+     "order": 0,
+     "group": "z1"
+    },
+    {
+     "id": "sup",
+     "label": "Suppliers and their files",
+     "type": "external",
+     "layer": 0,
+     "order": 1,
+     "group": "z1"
+    },
+    {
+     "id": "src",
+     "label": "POS and ERP databases",
+     "type": "external",
+     "layer": 0,
+     "order": 3,
+     "group": "z7"
+    },
+    {
+     "id": "alb",
+     "label": "Internal ALB",
+     "type": "network",
+     "layer": 1,
+     "order": 0,
+     "group": "z3"
+    },
+    {
+     "id": "c03",
+     "label": "C-03 Supplier intake",
+     "type": "queue",
+     "layer": 1,
+     "order": 1,
+     "group": "z3"
+    },
+    {
+     "id": "web",
+     "label": "Web workload: C-16 C-17 C-18 C-05 C-11 C-12",
+     "type": "service",
+     "layer": 2,
+     "order": 0,
+     "group": "z4"
+    },
+    {
+     "id": "wrk",
+     "label": "Worker and CronJobs: C-04 C-05 C-06 C-07 C-08 C-19",
+     "type": "service",
+     "layer": 2,
+     "order": 1,
+     "group": "z4"
+    },
+    {
+     "id": "c01",
+     "label": "C-01 Source capture (DMS)",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "group": "z4"
+    },
+    {
+     "id": "c15",
+     "label": "C-15 Stand-ins (non-production only)",
+     "type": "service",
+     "layer": 2,
+     "order": 3,
+     "group": "z4"
+    },
+    {
+     "id": "raw",
+     "label": "C-02 Raw store",
+     "type": "datastore",
+     "layer": 3,
+     "order": 0,
+     "group": "z5",
+     "tech": "Restricted: personal data"
+    },
+    {
+     "id": "pg",
+     "label": "C-09 Curated, C-10 Lineage and audit, C-20 Working store",
+     "type": "datastore",
+     "layer": 3,
+     "order": 1,
+     "group": "z5",
+     "tech": "Confidential"
+    },
+    {
+     "id": "cl",
+     "label": "Claude API",
+     "type": "ai",
+     "layer": 4,
+     "order": 0,
+     "group": "z2"
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider",
+     "type": "security",
+     "layer": 4,
+     "order": 1,
+     "group": "z2"
+    },
+    {
+     "id": "msg",
+     "label": "Email or chat",
+     "type": "external",
+     "layer": 4,
+     "order": 2,
+     "group": "z2"
+    },
+    {
+     "id": "sec",
+     "label": "Secrets Manager and KMS",
+     "type": "security",
+     "layer": 4,
+     "order": 3,
+     "group": "z6"
+    },
+    {
+     "id": "c14",
+     "label": "C-14 Observability",
+     "type": "service",
+     "layer": 4,
+     "order": 4,
+     "group": "z6"
+    },
+    {
+     "id": "ci",
+     "label": "CI/CD, Argo CD, C-13 Evaluation",
+     "type": "service",
+     "layer": 4,
+     "order": 5,
+     "group": "z6"
+    }
+   ],
+   "edges": [
+    {
+     "from": "users",
+     "to": "alb"
+    },
+    {
+     "from": "alb",
+     "to": "web"
+    },
+    {
+     "from": "sup",
+     "to": "c03"
+    },
+    {
+     "from": "c03",
+     "to": "raw"
+    },
+    {
+     "from": "src",
+     "to": "c01"
+    },
+    {
+     "from": "web",
+     "to": "pg"
+    },
+    {
+     "from": "wrk",
+     "to": "raw"
+    }
+   ],
+   "legend": [
+    "Assets: AS-01 raw records; AS-02 published figures; AS-03 answers and provenance; AS-04 credentials and keys"
+   ]
+  },
+  {
+   "name": "dfd",
+   "title": "S-02 Data flows (DFD)",
+   "dfd": true,
+   "direction": "LR",
+   "groups": [
+    {
+     "id": "z1",
+     "label": "Z-01 Untrusted",
+     "zone": "untrusted"
+    },
+    {
+     "id": "z7",
+     "label": "Z-07 Source systems",
+     "zone": "third-party"
+    },
+    {
+     "id": "z3",
+     "label": "Z-03 Edge",
+     "zone": "edge"
+    },
+    {
+     "id": "z4",
+     "label": "Z-04 Application",
+     "zone": "app"
+    },
+    {
+     "id": "z5",
+     "label": "Z-05 Restricted data",
+     "zone": "data"
+    },
+    {
+     "id": "z2",
+     "label": "Z-02 Third party",
+     "zone": "third-party"
+    },
+    {
+     "id": "z6",
+     "label": "Z-06 Management",
+     "zone": "mgmt"
+    }
+   ],
+   "nodes": [
+    {
+     "id": "users",
+     "label": "Users",
+     "type": "person",
+     "layer": 0,
+     "order": 0,
+     "group": "z1"
+    },
+    {
+     "id": "sup",
+     "label": "Suppliers",
+     "type": "external",
+     "layer": 0,
+     "order": 2,
+     "group": "z1"
+    },
+    {
+     "id": "src",
+     "label": "POS and ERP",
+     "type": "external",
+     "layer": 0,
+     "order": 4,
+     "group": "z7"
+    },
+    {
+     "id": "alb",
+     "label": "Internal ALB",
+     "type": "network",
+     "layer": 1,
+     "order": 0,
+     "group": "z3"
+    },
+    {
+     "id": "c03",
+     "label": "C-03 Intake and queue",
+     "type": "queue",
+     "layer": 1,
+     "order": 2,
+     "group": "z3"
+    },
+    {
+     "id": "web",
+     "label": "Web workload C-17 C-18 C-11 C-12",
+     "type": "service",
+     "layer": 2,
+     "order": 0,
+     "group": "z4"
+    },
+    {
+     "id": "wrk",
+     "label": "Worker C-04 to C-08, C-19",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "group": "z4"
+    },
+    {
+     "id": "c01",
+     "label": "C-01 DMS",
+     "type": "service",
+     "layer": 2,
+     "order": 4,
+     "group": "z4"
+    },
+    {
+     "id": "cur",
+     "label": "C-09 Curated",
+     "type": "datastore",
+     "layer": 3,
+     "order": 0,
+     "group": "z5",
+     "tech": "Confidential"
+    },
+    {
+     "id": "aud",
+     "label": "C-10 Lineage and audit",
+     "type": "datastore",
+     "layer": 3,
+     "order": 1,
+     "group": "z5",
+     "tech": "Confidential"
+    },
+    {
+     "id": "ops",
+     "label": "C-20 Working store",
+     "type": "datastore",
+     "layer": 3,
+     "order": 2,
+     "group": "z5",
+     "tech": "Staged, quarantine, ops"
+    },
+    {
+     "id": "raw",
+     "label": "C-02 Raw store",
+     "type": "datastore",
+     "layer": 3,
+     "order": 4,
+     "group": "z5",
+     "tech": "Restricted"
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider",
+     "type": "security",
+     "layer": 4,
+     "order": 0,
+     "group": "z2"
+    },
+    {
+     "id": "cl",
+     "label": "Claude API",
+     "type": "ai",
+     "layer": 4,
+     "order": 1,
+     "group": "z2"
+    },
+    {
+     "id": "msg",
+     "label": "Email or chat",
+     "type": "external",
+     "layer": 4,
+     "order": 2,
+     "group": "z2"
+    },
+    {
+     "id": "sec",
+     "label": "Secrets Manager",
+     "type": "security",
+     "layer": 4,
+     "order": 3,
+     "group": "z6"
+    },
+    {
+     "id": "obs",
+     "label": "C-14 CloudWatch and SNS",
+     "type": "service",
+     "layer": 4,
+     "order": 4,
+     "group": "z6"
+    },
+    {
+     "id": "ci",
+     "label": "CI/CD, Argo CD, C-13",
+     "type": "service",
+     "layer": 4,
+     "order": 5,
+     "group": "z6"
+    }
+   ],
+   "edges": [
+    {
+     "from": "users",
+     "to": "alb",
+     "label": "F-01 HTTPS: questions, actions, session [Confidential]"
+    },
+    {
+     "from": "alb",
+     "to": "web",
+     "label": "F-02 HTTPS: requests [Confidential]"
+    },
+    {
+     "from": "web",
+     "to": "idp",
+     "label": "F-03 OIDC: codes, tokens, claims [Confidential]"
+    },
+    {
+     "from": "web",
+     "to": "cl",
+     "label": "F-04 HTTPS: masked question, aggregates [Confidential]",
+     "both": true
+    },
+    {
+     "from": "web",
+     "to": "cur",
+     "label": "F-05 TLS: read-only queries [Confidential]"
+    },
+    {
+     "from": "web",
+     "to": "aud",
+     "label": "F-06 TLS: provenance, history [Confidential]"
+    },
+    {
+     "from": "web",
+     "to": "ops",
+     "label": "F-07 TLS: work requests, review [Confidential]"
+    },
+    {
+     "from": "sup",
+     "to": "c03",
+     "label": "F-08 SFTP or HTTPS: supplier file [Untrusted]"
+    },
+    {
+     "from": "c03",
+     "to": "raw",
+     "label": "F-09 TLS: file as received [Restricted]"
+    },
+    {
+     "from": "c03",
+     "to": "wrk",
+     "label": "F-10 TLS: object event [Internal]"
+    },
+    {
+     "from": "src",
+     "to": "c01",
+     "label": "F-11 DB TLS: full load and changes [Restricted]"
+    },
+    {
+     "from": "c01",
+     "to": "raw",
+     "label": "F-12 TLS: Parquet change files [Restricted]"
+    },
+    {
+     "from": "raw",
+     "to": "wrk",
+     "label": "F-13 TLS: raw records [Restricted]"
+    },
+    {
+     "from": "wrk",
+     "to": "ops",
+     "label": "F-14 TLS: staged, gate, publish, lineage [Confidential]",
+     "both": true
+    },
+    {
+     "from": "raw",
+     "to": "users",
+     "label": "F-15 HTTPS: short-lived supplier file link [Confidential]",
+     "dashed": true
+    },
+    {
+     "from": "obs",
+     "to": "msg",
+     "label": "F-16 SNS: alerts without record values [Internal]"
+    },
+    {
+     "from": "web",
+     "to": "sec",
+     "label": "F-17 TLS: secret and key reads [Secret]"
+    },
+    {
+     "from": "ci",
+     "to": "wrk",
+     "label": "F-18 GitOps: images, config, contracts [Internal]"
+    },
+    {
+     "from": "wrk",
+     "to": "obs",
+     "label": "F-19 TLS: logs and metrics [Internal]"
+    },
+    {
+     "from": "ci",
+     "to": "cl",
+     "label": "F-20 HTTPS: synthetic evaluation runs [Internal]"
+    }
+   ]
+  },
+  {
+   "name": "identity",
+   "title": "S-03 Identity and access",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "u",
+     "label": "User",
+     "type": "person"
+    },
+    {
+     "id": "api",
+     "label": "C-17 API",
+     "type": "service"
+    },
+    {
+     "id": "idp",
+     "label": "Identity provider",
+     "type": "security"
+    },
+    {
+     "id": "pg",
+     "label": "PostgreSQL",
+     "type": "datastore"
+    },
+    {
+     "id": "br",
+     "label": "C-19 Broker",
+     "type": "service"
+    },
+    {
+     "id": "iam",
+     "label": "AWS IAM",
+     "type": "security"
+    }
+   ],
+   "messages": [
+    {
+     "from": "u",
+     "to": "api",
+     "label": "request without session"
+    },
+    {
+     "from": "api",
+     "to": "idp",
+     "label": "authorisation code request with PKCE, state, nonce"
+    },
+    {
+     "from": "u",
+     "to": "idp",
+     "label": "sign in, MFA"
+    },
+    {
+     "from": "idp",
+     "to": "api",
+     "label": "code, then ID token with group claims",
+     "reply": true
+    },
+    {
+     "from": "api",
+     "to": "api",
+     "label": "verify issuer, audience, signature, nonce; map group to role"
+    },
+    {
+     "from": "api",
+     "to": "u",
+     "label": "session cookie: Secure, HttpOnly, SameSite, short life",
+     "reply": true
+    },
+    {
+     "from": "u",
+     "to": "api",
+     "label": "action with CSRF token"
+    },
+    {
+     "from": "api",
+     "to": "api",
+     "label": "check role and record ownership on every route"
+    },
+    {
+     "from": "api",
+     "to": "pg",
+     "label": "403 and denial log entry",
+     "alt": "alt: wrong role or not the owner",
+     "alt_end": true
+    },
+    {
+     "from": "api",
+     "to": "iam",
+     "label": "Pod Identity: web role"
+    },
+    {
+     "from": "api",
+     "to": "pg",
+     "label": "IAM token, verify-full TLS, web database role"
+    },
+    {
+     "from": "api",
+     "to": "pg",
+     "label": "work request: type, target, requester"
+    },
+    {
+     "from": "br",
+     "to": "pg",
+     "label": "take request"
+    },
+    {
+     "from": "br",
+     "to": "br",
+     "label": "re-check type, target class, limits"
+    },
+    {
+     "from": "br",
+     "to": "iam",
+     "label": "Pod Identity: worker role, raw read"
+    },
+    {
+     "from": "br",
+     "to": "pg",
+     "label": "refused and alerted",
+     "alt": "alt: target is not allowed for this request type",
+     "alt_end": true
+    }
+   ]
+  },
+  {
+   "name": "secrets",
+   "title": "S-04 Secrets and keys",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "sm",
+     "label": "Secrets Manager",
+     "type": "security",
+     "layer": 0,
+     "order": 1,
+     "tech": "API key, OIDC client secret, session key, subject HMAC key, DMS source login"
+    },
+    {
+     "id": "k1",
+     "label": "KMS platform key",
+     "type": "security",
+     "layer": 0,
+     "order": 3
+    },
+    {
+     "id": "k2",
+     "label": "KMS raw-data key (new)",
+     "type": "security",
+     "layer": 0,
+     "order": 4
+    },
+    {
+     "id": "web",
+     "label": "Web workload",
+     "type": "service",
+     "layer": 1,
+     "order": 0
+    },
+    {
+     "id": "wrk",
+     "label": "Worker",
+     "type": "service",
+     "layer": 1,
+     "order": 2
+    },
+    {
+     "id": "dms",
+     "label": "C-01 DMS",
+     "type": "service",
+     "layer": 1,
+     "order": 4
+    },
+    {
+     "id": "ci",
+     "label": "CI evaluation job",
+     "type": "service",
+     "layer": 1,
+     "order": 5,
+     "tech": "GitHub environment secret"
+    },
+    {
+     "id": "rds",
+     "label": "RDS PostgreSQL",
+     "type": "datastore",
+     "layer": 2,
+     "order": 1
+    },
+    {
+     "id": "s3",
+     "label": "C-02 Raw bucket",
+     "type": "datastore",
+     "layer": 2,
+     "order": 4
+    }
+   ],
+   "edges": [
+    {
+     "from": "sm",
+     "to": "web",
+     "label": "API key, client secret, session key"
+    },
+    {
+     "from": "sm",
+     "to": "wrk",
+     "label": "HMAC key only"
+    },
+    {
+     "from": "sm",
+     "to": "dms",
+     "label": "source login"
+    },
+    {
+     "from": "k1",
+     "to": "rds",
+     "label": "encrypts"
+    },
+    {
+     "from": "k1",
+     "to": "sm",
+     "label": "encrypts"
+    },
+    {
+     "from": "k2",
+     "to": "s3",
+     "label": "encrypts"
+    },
+    {
+     "from": "web",
+     "to": "rds",
+     "label": "IAM token, no password"
+    },
+    {
+     "from": "wrk",
+     "to": "rds",
+     "label": "IAM token, no password"
+    },
+    {
+     "from": "wrk",
+     "to": "s3",
+     "label": "decrypt via S3"
+    },
+    {
+     "from": "dms",
+     "to": "s3",
+     "label": "write only"
+    }
+   ],
+   "legend": [
+    "No Claude key in the worker; no raw key grant for the web workload"
+   ]
+  },
+  {
+   "name": "network",
+   "title": "S-05 Network and deployment security",
+   "direction": "LR",
+   "groups": [
+    {
+     "id": "corp",
+     "label": "Z-01 and Z-07 Retailer network",
+     "zone": "untrusted"
+    },
+    {
+     "id": "edge",
+     "label": "Z-03 Edge (private subnets)",
+     "zone": "edge"
+    },
+    {
+     "id": "app",
+     "label": "Z-04 App subnets, default-deny NetworkPolicy",
+     "zone": "app"
+    },
+    {
+     "id": "data",
+     "label": "Z-05 Database subnets and S3",
+     "zone": "data"
+    },
+    {
+     "id": "out",
+     "label": "Z-02 Internet",
+     "zone": "third-party"
+    }
+   ],
+   "nodes": [
+    {
+     "id": "u",
+     "label": "Users",
+     "type": "person",
+     "layer": 0,
+     "order": 0,
+     "group": "corp"
+    },
+    {
+     "id": "s",
+     "label": "Suppliers",
+     "type": "external",
+     "layer": 0,
+     "order": 1,
+     "group": "corp"
+    },
+    {
+     "id": "src",
+     "label": "POS and ERP",
+     "type": "external",
+     "layer": 0,
+     "order": 2,
+     "group": "corp"
+    },
+    {
+     "id": "alb",
+     "label": "Internal ALB",
+     "type": "network",
+     "layer": 1,
+     "order": 0,
+     "group": "edge",
+     "tech": "TLS 1.2+"
+    },
+    {
+     "id": "tf",
+     "label": "Supplier upload endpoint",
+     "type": "network",
+     "layer": 1,
+     "order": 1,
+     "group": "edge",
+     "tech": "own prefix, no IAM user keys"
+    },
+    {
+     "id": "web",
+     "label": "Web pods",
+     "type": "service",
+     "layer": 2,
+     "order": 0,
+     "group": "app"
+    },
+    {
+     "id": "wrk",
+     "label": "Worker pods",
+     "type": "service",
+     "layer": 2,
+     "order": 1,
+     "group": "app"
+    },
+    {
+     "id": "dms",
+     "label": "DMS",
+     "type": "service",
+     "layer": 2,
+     "order": 2,
+     "group": "app"
+    },
+    {
+     "id": "fw",
+     "label": "Network Firewall",
+     "type": "network",
+     "layer": 3,
+     "order": 0,
+     "group": "app",
+     "tech": "domain allow-list"
+    },
+    {
+     "id": "vpce",
+     "label": "VPC endpoints",
+     "type": "network",
+     "layer": 3,
+     "order": 1,
+     "group": "app",
+     "tech": "S3 endpoint policy"
+    },
+    {
+     "id": "rds",
+     "label": "RDS",
+     "type": "datastore",
+     "layer": 4,
+     "order": 1,
+     "group": "data",
+     "tech": "not public, force SSL"
+    },
+    {
+     "id": "s3",
+     "label": "S3 raw",
+     "type": "datastore",
+     "layer": 4,
+     "order": 2,
+     "group": "data",
+     "tech": "public access blocked"
+    },
+    {
+     "id": "cl",
+     "label": "api.anthropic.com",
+     "type": "ai",
+     "layer": 5,
+     "order": 0,
+     "group": "out"
+    },
+    {
+     "id": "idp",
+     "label": "IdP domain",
+     "type": "security",
+     "layer": 5,
+     "order": 1,
+     "group": "out"
+    }
+   ],
+   "edges": [
+    {
+     "from": "u",
+     "to": "alb",
+     "label": "HTTPS"
+    },
+    {
+     "from": "alb",
+     "to": "web",
+     "label": "HTTPS to pod"
+    },
+    {
+     "from": "s",
+     "to": "tf",
+     "label": "SFTP or presigned HTTPS"
+    },
+    {
+     "from": "tf",
+     "to": "s3"
+    },
+    {
+     "from": "src",
+     "to": "dms",
+     "label": "private link, TLS"
+    },
+    {
+     "from": "web",
+     "to": "fw"
+    },
+    {
+     "from": "fw",
+     "to": "cl",
+     "label": "443"
+    },
+    {
+     "from": "fw",
+     "to": "idp",
+     "label": "443"
+    },
+    {
+     "from": "web",
+     "to": "rds"
+    },
+    {
+     "from": "wrk",
+     "to": "rds"
+    },
+    {
+     "from": "wrk",
+     "to": "vpce"
+    },
+    {
+     "from": "dms",
+     "to": "vpce"
+    },
+    {
+     "from": "vpce",
+     "to": "s3"
+    }
+   ]
+  },
+  {
+   "name": "threats",
+   "title": "S-06 Threats and controls",
+   "direction": "LR",
+   "nodes": [
+    {
+     "id": "t05",
+     "label": "T-05 False supplier data published",
+     "type": "threat",
+     "layer": 0,
+     "order": 0
+    },
+    {
+     "id": "t08",
+     "label": "T-08 Plausible wrong answer",
+     "type": "threat",
+     "layer": 0,
+     "order": 1
+    },
+    {
+     "id": "t14",
+     "label": "T-14 Deleted data survives in versions",
+     "type": "threat",
+     "layer": 0,
+     "order": 2
+    },
+    {
+     "id": "t15",
+     "label": "T-15 Web pod borrows raw access",
+     "type": "threat",
+     "layer": 0,
+     "order": 3
+    },
+    {
+     "id": "t07",
+     "label": "T-07 Prompt injection",
+     "type": "threat",
+     "layer": 0,
+     "order": 4
+    },
+    {
+     "id": "t12",
+     "label": "T-12 Raw personal data exposed",
+     "type": "threat",
+     "layer": 0,
+     "order": 5
+    },
+    {
+     "id": "c03",
+     "label": "C-03 and C-04 Intake",
+     "type": "service",
+     "layer": 1,
+     "order": 0
+    },
+    {
+     "id": "c12",
+     "label": "C-11 and C-12 Grounding",
+     "type": "service",
+     "layer": 1,
+     "order": 1
+    },
+    {
+     "id": "raw",
+     "label": "C-02 Raw store",
+     "type": "datastore",
+     "layer": 1,
+     "order": 2
+    },
+    {
+     "id": "c19",
+     "label": "C-19 Broker",
+     "type": "service",
+     "layer": 1,
+     "order": 3
+    },
+    {
+     "id": "c18",
+     "label": "C-18 Orchestrator",
+     "type": "ai",
+     "layer": 1,
+     "order": 4
+    },
+    {
+     "id": "raw2",
+     "label": "C-02 Access paths",
+     "type": "datastore",
+     "layer": 1,
+     "order": 5
+    },
+    {
+     "id": "s05",
+     "label": "SC-07 Contract, range and change checks",
+     "type": "control",
+     "layer": 2,
+     "order": 0
+    },
+    {
+     "id": "s08",
+     "label": "SC-13 Grounding, shown query, evaluation",
+     "type": "control",
+     "layer": 2,
+     "order": 1
+    },
+    {
+     "id": "s14",
+     "label": "SC-20 Version purge by deletion role",
+     "type": "control",
+     "layer": 2,
+     "order": 2
+    },
+    {
+     "id": "s15",
+     "label": "SC-21 Broker re-checks and limits",
+     "type": "control",
+     "layer": 2,
+     "order": 3
+    },
+    {
+     "id": "s07",
+     "label": "SC-11 Data-only, read-only typed tools",
+     "type": "control",
+     "layer": 2,
+     "order": 4
+    },
+    {
+     "id": "s12",
+     "label": "SC-18 Own key, role scoping, data events",
+     "type": "control",
+     "layer": 2,
+     "order": 5
+    }
+   ],
+   "edges": [
+    {
+     "from": "t05",
+     "to": "c03",
+     "label": "targets"
+    },
+    {
+     "from": "t08",
+     "to": "c12",
+     "label": "targets"
+    },
+    {
+     "from": "t14",
+     "to": "raw",
+     "label": "targets"
+    },
+    {
+     "from": "t15",
+     "to": "c19",
+     "label": "targets"
+    },
+    {
+     "from": "t07",
+     "to": "c18",
+     "label": "targets"
+    },
+    {
+     "from": "t12",
+     "to": "raw2",
+     "label": "targets"
+    },
+    {
+     "from": "s05",
+     "to": "t05",
+     "label": "mitigates",
+     "dashed": true
+    },
+    {
+     "from": "s08",
+     "to": "t08",
+     "label": "mitigates",
+     "dashed": true
+    },
+    {
+     "from": "s14",
+     "to": "t14",
+     "label": "mitigates",
+     "dashed": true
+    },
+    {
+     "from": "s15",
+     "to": "t15",
+     "label": "mitigates",
+     "dashed": true
+    },
+    {
+     "from": "s07",
+     "to": "t07",
+     "label": "mitigates",
+     "dashed": true
+    },
+    {
+     "from": "s12",
+     "to": "t12",
+     "label": "mitigates",
+     "dashed": true
+    }
+   ]
+  },
+  {
+   "name": "injection",
+   "title": "S-07 Prompt injection attack path",
+   "kind": "sequence",
+   "participants": [
+    {
+     "id": "sup",
+     "label": "Malicious supplier or source record",
+     "type": "external"
+    },
+    {
+     "id": "ing",
+     "label": "C-04 and C-06",
+     "type": "service"
+    },
+    {
+     "id": "orch",
+     "label": "C-18 Orchestrator",
+     "type": "ai"
+    },
+    {
+     "id": "cl",
+     "label": "Claude API",
+     "type": "ai"
+    },
+    {
+     "id": "mq",
+     "label": "C-11 Metric query",
+     "type": "service"
+    },
+    {
+     "id": "gr",
+     "label": "C-12 Grounding",
+     "type": "service"
+    },
+    {
+     "id": "u",
+     "label": "Merchandiser",
+     "type": "person"
+    }
+   ],
+   "messages": [
+    {
+     "from": "sup",
+     "to": "ing",
+     "label": "file or master record with instruction-like text in a name"
+    },
+    {
+     "from": "ing",
+     "to": "ing",
+     "label": "SC-07 contract and length checks, control characters stripped"
+    },
+    {
+     "from": "u",
+     "to": "orch",
+     "label": "ordinary question"
+    },
+    {
+     "from": "orch",
+     "to": "mq",
+     "label": "read-only lookup"
+    },
+    {
+     "from": "mq",
+     "to": "orch",
+     "label": "names returned as data",
+     "reply": true
+    },
+    {
+     "from": "orch",
+     "to": "cl",
+     "label": "SC-11 text only inside tool_result"
+    },
+    {
+     "from": "cl",
+     "to": "orch",
+     "label": "tool call or answer template",
+     "reply": true
+    },
+    {
+     "from": "orch",
+     "to": "mq",
+     "label": "SC-11 parameters validated against catalogue; no write tool"
+    },
+    {
+     "from": "mq",
+     "to": "orch",
+     "label": "rejected: unknown tool or parameter",
+     "reply": true,
+     "alt": "alt: the model follows the injected text",
+     "alt_end": true
+    },
+    {
+     "from": "orch",
+     "to": "gr",
+     "label": "answer template"
+    },
+    {
+     "from": "gr",
+     "to": "gr",
+     "label": "SC-13 figures only from result cells; SC-14 no links or markup"
+    },
+    {
+     "from": "gr",
+     "to": "u",
+     "label": "SC-23 provenance written, then answer",
+     "reply": true
+    }
+   ]
+  }
+ ]
+}

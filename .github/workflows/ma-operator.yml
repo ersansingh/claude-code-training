@@ -1,0 +1,77 @@
+# Implements: T-136, T-148, NFR-09, SC-20
+# Operator steps of merchandising-assistant that need two people: deletion of a person's data and
+# discarding a blocked load. It opens a PR that names the person who started it; CODEOWNERS approve it,
+# and Argo CD runs the step after merge (prod: someone presses Sync). No personal data is ever an input.
+name: ma-operator
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        required: true
+        type: choice
+        options: [dev, test, pre-prod, prod]
+      action:
+        description: Step (runbooks/deletion-request.md, blocked-dataset.md)
+        required: true
+        type: choice
+        options: [deletion-request, deletion-approve, discard-request, discard-approve, clear]
+      request_id:
+        description: deletion-approve only (del_...)
+        required: false
+        type: string
+      load_id:
+        description: discard steps only
+        required: false
+        type: string
+      reason:
+        description: discard-request only; no personal data
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ma-operator-${{ inputs.env }}
+  cancel-in-progress: false
+
+jobs:
+  step:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          TARGET: ${{ inputs.env }}
+          ACTION: ${{ inputs.action }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          LOAD_ID: ${{ inputs.load_id }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          python3 .github/scripts/ma_operator_step.py --env "$TARGET" --action "$ACTION" \
+            --actor "$GITHUB_ACTOR" --run "$GITHUB_RUN_ID" \
+            --request-id "$REQUEST_ID" --load-id "$LOAD_ID" --reason "$REASON"
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PROMOTION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROMOTION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ steps.token.outputs.token }}
+          branch: ma-operator/${{ inputs.env }}/${{ github.run_id }}
+          base: main
+          add-paths: deploy/merchandising-assistant/${{ inputs.env }}/values.yaml
+          commit-message: "ops(${{ inputs.env }}): merchandising-assistant ${{ inputs.action }}"
+          title: "ops(${{ inputs.env }}): merchandising-assistant ${{ inputs.action }}"
+          body: |
+            `${{ inputs.action }}` in **${{ inputs.env }}**, requested by @${{ github.actor }} in run ${{ github.run_id }}.
+            The approver must be a different person.
+          labels: operations, env:${{ inputs.env }}

@@ -1,0 +1,8 @@
+# Implements: T-141
+apiVersion: v2
+name: merchandising-assistant
+description: Merchandising assistant on EKS - web, pipeline worker, scheduled jobs and migrations
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"

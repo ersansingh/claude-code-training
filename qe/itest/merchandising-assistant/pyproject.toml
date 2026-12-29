@@ -1,0 +1,13 @@
+[project]
+name = "merchandising-assistant-itest"
+version = "0.1.0"
+description = "Integration tests: the app in-process against Testcontainers (WireMock, LocalStack, Postgres) for merchandising-assistant"
+requires-python = ">=3.12"
+dependencies = ["common-testkit", "merchandising-assistant", "httpx>=0.28", "testcontainers>=4.8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+common-testkit = { workspace = true }
+merchandising-assistant = { workspace = true }

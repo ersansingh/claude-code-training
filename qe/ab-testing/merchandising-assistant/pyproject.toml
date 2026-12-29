@@ -1,0 +1,13 @@
+[project]
+name = "merchandising-assistant-ab-testing"
+version = "0.1.0"
+description = "A/B experiments comparing configuration variants with statistics for merchandising-assistant"
+requires-python = ">=3.12"
+dependencies = ["common-testkit", "merchandising-assistant", "pyyaml>=6.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+common-testkit = { workspace = true }
+merchandising-assistant = { workspace = true }

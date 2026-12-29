@@ -1,0 +1,15 @@
+version: "1"
+dataset: order_line
+source_table: erp.order_line
+target: curated.order_line
+owner: ERP owner
+key: [order_id, line_no]
+event_date: event_date
+references: {product_id: product, supplier_id: supplier}
+columns:
+  order_id: {type: identifier}
+  line_no: {type: integer}
+  supplier_id: {type: identifier}
+  product_id: {type: identifier}
+  quantity: {type: quantity}
+  event_date: {type: date}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Work out which mono-repo projects a change affects, for GitHub Actions.
 
-Implements: T-002, T-038
+Implements: T-002, T-038, T-139
 
   python .github/scripts/affected_projects.py --base <sha-or-ref>   # changed since merge base
   python .github/scripts/affected_projects.py --all                 # everything (nightly, first push)
@@ -13,6 +13,9 @@ Rules (monorepo-conventions.md):
   root build files      -> everything (pyproject.toml, uv.lock, build-logic/, gradle/, *.gradle.kts, ...)
   deploy/**, .github/** -> devops checks
   docs/use-cases/*/api/ -> OpenAPI validation
+
+Apps whose deploy/<app>/dev/values.yaml names a platform are listed in ``us_apps``, not ``apps``: the
+eu-west-1 image, promotion and test jobs must never pick them up.
 
 Writes key=value lines to $GITHUB_OUTPUT when set (JSON lists for matrices), and prints them.
 Standard library only, so it runs before any toolchain is installed.
@@ -44,6 +47,7 @@ GLOBAL_FILES = {
 }
 GLOBAL_DIRS = ("build-logic/", "gradle/")
 NAME = re.compile(r"^[A-Za-z0-9_.-]+")
+PLATFORM = re.compile(r"^platform:", re.MULTILINE)
 
 
 @dataclass
@@ -118,12 +122,18 @@ class Result:
             "all": json.dumps(self.everything),
             "projects": json.dumps(projects),
             "check_tasks": " ".join(":" + p.replace("/", ":") + ":check" for p in projects),
-            "apps": json.dumps(apps),
+            "apps": json.dumps([a for a in apps if not _other_platform(repo, a)]),
+            "us_apps": json.dumps([a for a in apps if _other_platform(repo, a)]),
             "itest": json.dumps(itest),
             "python": json.dumps(bool(projects)),
             "devops": json.dumps(self.devops or self.everything),
             "openapi": json.dumps(self.openapi or self.everything),
         }
+
+
+def _other_platform(repo: Repo, app: str) -> bool:
+    values = repo.root / "deploy" / app / "dev" / "values.yaml"
+    return values.is_file() and bool(PLATFORM.search(values.read_text(encoding="utf-8")))
 
 
 def affected(repo: Repo, changed: list[str]) -> Result:

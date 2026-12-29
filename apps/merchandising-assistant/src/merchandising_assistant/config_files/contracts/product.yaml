@@ -1,0 +1,11 @@
+version: "1"
+dataset: product
+source_table: erp.product
+target: curated.product
+owner: ERP owner
+key: [product_id]
+columns:
+  product_id: {type: identifier}
+  gtin: {type: identifier, required: false}
+  description: {type: text}
+  brand: {type: text, required: false}

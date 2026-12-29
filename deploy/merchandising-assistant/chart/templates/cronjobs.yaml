@@ -1,0 +1,34 @@
+# Implements: T-141, FR-ING-01, SC-23, SC-31, NFR-10
+{{- $root := . }}
+{{- $reconcile := "set -e; day=$(date -u -d yesterday +%F); status=0; for d in sales returns order_line; do merchandising-assistant reconcile --dataset \"$d\" --end-date \"$day\" || status=1; done; exit $status" }}
+{{- $jobs := list
+    (dict "name" "digest" "account" .Values.serviceAccounts.maintenance "dbUser" .Values.dbUsers.maintenance "secrets" "" "command" (list "merchandising-assistant" "digest"))
+    (dict "name" "reconcile" "account" .Values.serviceAccounts.worker "dbUser" .Values.dbUsers.worker "secrets" "worker" "command" (list "sh" "-c" $reconcile))
+    (dict "name" "reports" "account" .Values.serviceAccounts.maintenance "dbUser" .Values.dbUsers.maintenance "secrets" "" "command" (list "merchandising-assistant" "reports"))
+    (dict "name" "retention" "account" .Values.serviceAccounts.maintenance "dbUser" .Values.dbUsers.maintenance "secrets" "" "command" (list "merchandising-assistant" "retention"))
+    (dict "name" "sample" "account" .Values.serviceAccounts.maintenance "dbUser" .Values.dbUsers.maintenance "secrets" "" "command" (list "merchandising-assistant" "sample")) }}
+{{- range $job := $jobs }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ma-{{ $job.name }}
+  labels:
+    {{- include "ma.labels" $root | nindent 4 }}
+spec:
+  schedule: {{ index $root.Values.jobs.schedules $job.name | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ $root.Values.jobs.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "ma.selectorLabels" $root | nindent 12 }}
+            app.kubernetes.io/component: job
+        spec:
+          {{- include "ma.jobPod" (merge (dict "root" $root) $job) | nindent 10 }}
+{{- end }}

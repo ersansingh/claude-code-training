@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Audit{% endblock %}
+{% block content %}
+{% if missing %}<p role="alert">No such answer.</p>{% endif %}
+<form method="get" action="/audit">
+  <label for="answer_id">Answer ID</label>
+  <input id="answer_id" name="answer_id" maxlength="64" required>
+  <button type="submit">Show record</button>
+</form>
+{% if detail %}
+<section aria-labelledby="record">
+  <h2 id="record">Record {{ detail.answer_id }}</h2>
+  <dl>
+    <dt>User</dt><dd>{{ detail.user_subject }}</dd>
+    <dt>Asked</dt><dd>{{ detail.question_redacted }}</dd>
+    <dt>Answered</dt><dd>{{ detail.answer_text }}</dd>
+    <dt>Model</dt><dd>{{ detail.model }}, prompt {{ detail.prompt_version }}</dd>
+    {% for data in detail.data_snapshot %}<dt>Data</dt><dd>{{ data.dataset }} as of {{ data.as_of }}</dd>{% endfor %}
+  </dl>
+  {% for used in detail.records_used %}
+  <h3>Metric {{ used.metric }}</h3>
+  <p>Filters: {% for k, v in used.parameters.items() %}{{ k }}={{ v }} {% else %}none{% endfor %}</p>
+  <p><code>{{ used.sql }}</code></p>
+  {% endfor %}
+  <table>
+    <caption>Lineage</caption>
+    <tr><th scope="col">Published column</th><th scope="col">Transformation</th><th scope="col">Sources</th></tr>
+    {% for line in detail.lineage %}
+    <tr><th scope="row">{{ line.published_column }}</th><td>{{ line.transformation }}</td>
+      <td>{% for s in line.sources %}{{ s.source_system }}.{{ s.table }}.{{ s.column }} {% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  <form data-trace="{{ detail.answer_id }}"><button type="submit">Trace source rows</button></form>
+  <pre id="trace" aria-live="polite"></pre>
+</section>
+{% endif %}
+<section aria-labelledby="recent">
+  <h2 id="recent">Recent answers</h2>
+  <ul>
+    {% for answer in answers %}
+    <li><a href="/audit?answer_id={{ answer.answer_id|urlencode }}">{{ answer.created_at }}: {{ answer.question }}</a>{% if answer.marked_wrong %} (marked wrong){% endif %}</li>
+    {% else %}<li>No answers yet.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

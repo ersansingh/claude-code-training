@@ -1,0 +1,19 @@
+version: "2"
+dataset: sales
+source_table: pos.sale_line
+target: curated.sale_line
+owner: POS owner
+key: [sale_id, line_no]
+event_date: event_date
+late_rule: true
+references: {product_id: product, store_id: store}
+personal_data: [customer_name, customer_email, customer_phone]
+# Only these columns are ever parsed; everything else in the file stays in raw (FR-PRIV-01).
+columns:
+  sale_id: {type: identifier}
+  line_no: {type: integer}
+  store_id: {type: identifier}
+  product_id: {type: identifier}
+  quantity: {type: quantity}
+  net_amount: {type: amount}
+  event_date: {type: date}

@@ -21,3 +21,27 @@ kubectl apply -f deploy/argocd/bootstrap/<env>.yaml
 ```
 
 After that, every change (including to Argo CD itself) is a reviewed PR. CI never holds cluster credentials.
+
+## Two regions (T-139)
+
+<!-- Implements: T-139, ADR-08 -->
+
+**Decision (assumption G-02, not yet confirmed by privacy):** `merchandising-assistant` runs in `us-east-1` on its own
+platform; the `eu-west-1` platform keeps running the invoice service only.
+
+| | eu-west-1 (existing) | us-east-1 |
+|---|---|---|
+| Terraform roots | `deploy/<env>/terraform` | `deploy/<env>-us/terraform`, state `<env>-us/platform.tfstate`, prefix `ma` |
+| Argo CD | `bootstrap/<env>.yaml`, `clusters/<env>/`, project `workloads` | `bootstrap/<env>-us.yaml`, `clusters/<env>-us/`, project `workloads-us` |
+| GitHub environments | `<env>`, `<env>-qe`, `build` | `<env>-us`, `<env>-us-qe`, `build-us` |
+
+An app chooses with a top-level `platform` key in **both** `<env>/values.yaml` and `<env>/infra.yaml`:
+
+- no key: `eu-west-1`. The invoice service has none and is unaffected.
+- `platform: us`: the `eu-west-1` Terraform roots and ApplicationSets skip it; only the `-us` ones take it.
+
+Safeguards: the `eu-west-1` AppProject does not list the app's namespace, so even a wrong ApplicationSet cannot deploy
+it there; `.github/scripts/tests/test_discovery.py` checks both rules. The CI workflows for the US platform do nothing
+until the repository variable `US_PLATFORM_ENABLED` is `true`.
+
+Argo CD's generator `selector` has not been tried on a cluster: check the generated Applications before the first sync.

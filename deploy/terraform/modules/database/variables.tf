@@ -38,6 +38,11 @@ variable "backup_retention_days" {
   type    = number
   default = 7
 }
+variable "extra_parameters" {
+  description = "Further PostgreSQL parameters, name => value."
+  type        = map(string)
+  default     = {}
+}
 variable "deletion_protection" {
   type    = bool
   default = true

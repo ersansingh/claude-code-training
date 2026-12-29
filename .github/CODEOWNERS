@@ -19,3 +19,13 @@
 # Security-relevant shared code
 /libs/common-api/                   @ersansingh/security
 /docs/use-cases/*/security/         @ersansingh/security
+
+# merchandising-assistant (T-145, SC-25): contracts, thresholds, catalogue and prompts need the data
+# steward; the privacy checks also need security.
+/apps/merchandising-assistant/src/merchandising_assistant/config_files/  @ersansingh/data-stewards
+/apps/merchandising-assistant/src/merchandising_assistant/config_files/contracts/  @ersansingh/data-stewards @ersansingh/security
+/apps/merchandising-assistant/src/merchandising_assistant/config_files/suppliers/  @ersansingh/data-stewards @ersansingh/security
+/apps/merchandising-assistant/src/merchandising_assistant/config_files/prompts/  @ersansingh/data-stewards @ersansingh/security
+/apps/merchandising-assistant/src/merchandising_assistant/privacy/       @ersansingh/security
+/apps/merchandising-assistant/src/merchandising_assistant/db/            @ersansingh/security @ersansingh/platform
+/deploy/*-us/                       @ersansingh/release-managers @ersansingh/platform

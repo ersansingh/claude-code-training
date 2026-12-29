@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Operations{% endblock %}
+{% block content %}
+<section aria-labelledby="data">
+  <h2 id="data">Published data</h2>
+  <ul>{% for name, body in datasets.items() %}<li>{{ name }}: as of {{ body.as_of }}</li>{% else %}<li>No data is published.</li>{% endfor %}</ul>
+</section>
+<section aria-labelledby="new">
+  <h2 id="new">Request a backfill</h2>
+  <form data-send="/v1/backfills">
+    <label for="source">Source system</label>
+    <select id="source" name="source_system"><option>pos</option><option>erp</option></select>
+    <label for="from">Start date</label>
+    <input id="from" name="start_date" type="date" required>
+    <label for="to">End date</label>
+    <input id="to" name="end_date" type="date" required>
+    <button type="submit">Request</button>
+  </form>
+</section>
+<section aria-labelledby="backfills">
+  <h2 id="backfills">Backfills</h2>
+  <table>
+    <tr><th scope="col">ID</th><th scope="col">Source</th><th scope="col">Range</th><th scope="col">Status</th></tr>
+    {% for b in backfills %}
+    <tr><th scope="row">{{ b.backfill_id }}</th><td>{{ b.source_system }}</td><td>{{ b.start_date }} to {{ b.end_date }}</td><td>{{ b.status }}</td></tr>
+    {% else %}<tr><td colspan="4">None yet.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

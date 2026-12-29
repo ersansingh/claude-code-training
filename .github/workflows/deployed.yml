@@ -1,4 +1,4 @@
-# Implements: T-053, T-054, NFR-03, NFR-12, SC-39
+# Implements: T-053, T-054, T-145, NFR-03, NFR-12, SC-39
 # Post-deployment verification. Argo CD notifications send a repository_dispatch when an app is
 # synced and healthy (or degraded) in an environment; the e2e suite (and nft in pre-prod) then
 # runs against that environment from a self-hosted runner inside its VPC, because the API is only
@@ -28,6 +28,7 @@ jobs:
       app: ${{ steps.v.outputs.app }}
       env: ${{ steps.v.outputs.env }}
       revision: ${{ steps.v.outputs.revision }}
+      suffix: ${{ steps.v.outputs.suffix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +42,9 @@ jobs:
           [[ "$APP" =~ ^[a-z0-9][a-z0-9-]{0,62}$ && -d "apps/$APP" ]] || { echo "::error::invalid app"; exit 1; }
           [[ "$ENVIRONMENT" =~ ^(dev|test|pre-prod|prod)$ ]] || { echo "::error::invalid env"; exit 1; }
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::invalid revision"; exit 1; }
-          { echo "app=$APP"; echo "env=$ENVIRONMENT"; echo "revision=$REVISION"; } >> "$GITHUB_OUTPUT"
+          suffix=""
+          if grep -qs '^platform:' "deploy/$APP/$ENVIRONMENT/values.yaml"; then suffix="-us"; fi
+          { echo "app=$APP"; echo "env=$ENVIRONMENT"; echo "revision=$REVISION"; echo "suffix=$suffix"; } >> "$GITHUB_OUTPUT"
 
   degraded:
     needs: validate
@@ -70,9 +73,12 @@ jobs:
 
   e2e:
     needs: validate
-    if: github.event.action == 'argocd-app-deployed' && needs.validate.outputs.env != 'prod'
-    runs-on: [self-hosted, linux, "vpc-${{ needs.validate.outputs.env }}"]
-    environment: ${{ needs.validate.outputs.env }}-qe # vars.BASE_URL; secrets.QE_API_KEY
+    # Apps of the us-east-1 platform wait for US_QE_ENABLED: their tests call a real, paid model.
+    if: >-
+      github.event.action == 'argocd-app-deployed' && needs.validate.outputs.env != 'prod' &&
+      (needs.validate.outputs.suffix == '' || vars.US_QE_ENABLED == 'true')
+    runs-on: [self-hosted, linux, "vpc-${{ needs.validate.outputs.env }}${{ needs.validate.outputs.suffix }}"]
+    environment: ${{ needs.validate.outputs.env }}${{ needs.validate.outputs.suffix }}-qe # vars.BASE_URL; secrets.QE_API_KEY
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,6 +93,16 @@ jobs:
           QE_API_KEY: ${{ secrets.QE_API_KEY }}
           ENVIRONMENT: ${{ needs.validate.outputs.env }}
           QE_REQUIRE_TARGET: "1"
+          E2E_SESSION_COOKIE_MERCHANDISER: ${{ secrets.E2E_SESSION_COOKIE_MERCHANDISER }}
+          E2E_CSRF_TOKEN_MERCHANDISER: ${{ secrets.E2E_CSRF_TOKEN_MERCHANDISER }}
+          E2E_SESSION_COOKIE_MERCHANDISER2: ${{ secrets.E2E_SESSION_COOKIE_MERCHANDISER2 }}
+          E2E_CSRF_TOKEN_MERCHANDISER2: ${{ secrets.E2E_CSRF_TOKEN_MERCHANDISER2 }}
+          E2E_SESSION_COOKIE_DATA_STEWARD: ${{ secrets.E2E_SESSION_COOKIE_DATA_STEWARD }}
+          E2E_CSRF_TOKEN_DATA_STEWARD: ${{ secrets.E2E_CSRF_TOKEN_DATA_STEWARD }}
+          E2E_SESSION_COOKIE_AUDITOR: ${{ secrets.E2E_SESSION_COOKIE_AUDITOR }}
+          E2E_CSRF_TOKEN_AUDITOR: ${{ secrets.E2E_CSRF_TOKEN_AUDITOR }}
+          E2E_SESSION_COOKIE_DATA_ENGINEER: ${{ secrets.E2E_SESSION_COOKIE_DATA_ENGINEER }}
+          E2E_CSRF_TOKEN_DATA_ENGINEER: ${{ secrets.E2E_CSRF_TOKEN_DATA_ENGINEER }}
         run: |
           if [ -d "qe/e2e/$APP" ]; then ./gradlew uvSync ":qe:e2e:$APP:e2eTest"; else echo "no e2e suite for $APP"; fi
       - if: always()
@@ -99,8 +115,8 @@ jobs:
   nft:
     needs: [validate, e2e]
     if: needs.validate.outputs.env == 'pre-prod'
-    runs-on: [self-hosted, linux, vpc-pre-prod]
-    environment: pre-prod-qe
+    runs-on: [self-hosted, linux, "vpc-pre-prod${{ needs.validate.outputs.suffix }}"]
+    environment: pre-prod${{ needs.validate.outputs.suffix }}-qe
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,7 +131,9 @@ jobs:
           QE_API_KEY: ${{ secrets.QE_API_KEY }}
           ENVIRONMENT: pre-prod
           QE_REQUIRE_TARGET: "1"
+          SUFFIX: ${{ needs.validate.outputs.suffix }}
         run: |
+          if [ -n "$SUFFIX" ]; then export PYTEST_ADDOPTS="-k health"; fi # no unattended paid load
           if [ -d "qe/nft/$APP" ]; then ./gradlew uvSync ":qe:nft:$APP:nftTest"; else echo "no nft suite for $APP"; fi
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

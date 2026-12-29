@@ -1,0 +1,15 @@
+# ADR-11: the default model is compared with the larger one before any move up.
+# No cost guardrail yet: config_files/pricing.yaml holds no price for the B model, so its cost
+# would be computed wrongly. Add the verified price and the guardrail before a live run.
+# Implements: T-147
+name: model-default-vs-opus
+hypothesis: the larger model answers more evaluation questions correctly within the latency limit
+source: ADR-11
+variants:
+  A: {MA_MODEL: claude-sonnet-5-6}
+  B: {MA_MODEL: claude-opus-5-6}
+primary: {metric: success, kind: proportion, direction: higher}
+guardrails:
+  - {metric: latency_ms, kind: continuous, direction: lower, max_regression: 0.2}
+alpha: 0.05
+min_samples: 200

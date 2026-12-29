@@ -1,0 +1,67 @@
+# Implements: T-141, NFR-01
+# One pipeline worker: two would race for the same files. Healthy while its heartbeat is fresh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ma.name" . }}-worker
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ma.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "ma.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccounts.worker }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "ma.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "ma.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["merchandising-assistant", "worker"]
+          env:
+            {{- include "ma.env" (dict "root" . "env" .Values.worker.env "dbUser" .Values.dbUsers.worker "secrets" "worker" "pipeline" true) | nindent 12 }}
+            - name: MA_HEARTBEAT_FILE
+              value: /tmp/heartbeat
+          securityContext:
+            {{- include "ma.containerSecurityContext" . | nindent 12 }}
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/heartbeat') > {{ .Values.worker.heartbeatMaxAgeSeconds }})"
+            periodSeconds: 60
+            timeoutSeconds: 10
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/tmp/heartbeat') > {{ .Values.worker.heartbeatMaxAgeSeconds }})"
+            periodSeconds: 60
+            timeoutSeconds: 10
+            initialDelaySeconds: 600
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "ma.volumeMounts" (dict "root" . "secrets" "worker") | nindent 12 }}
+      volumes:
+        {{- include "ma.volumes" (dict "root" . "secrets" "worker") | nindent 8 }}

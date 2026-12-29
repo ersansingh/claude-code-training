@@ -103,3 +103,11 @@ def test_main_all_writes_github_output(repo: object, tmp_path: Path, monkeypatch
 def test_main_zero_sha_means_everything(repo: object, capsys: pytest.CaptureFixture[str]) -> None:
     assert ap.main(["--base", "0" * 40, "--root", str(repo.root)]) == 0  # type: ignore[attr-defined]
     assert "all=true" in capsys.readouterr().out
+
+
+def test_apps_of_another_platform_are_listed_apart(repo: object, tmp_path: Path) -> None:
+    values = tmp_path / "deploy" / "other" / "dev" / "values.yaml"
+    values.parent.mkdir(parents=True)
+    values.write_text("platform: us\n", encoding="utf-8")
+    out = outputs(repo, "apps/invoices/src/x.py", "apps/other/src/y.py")
+    assert out["apps"] == ["invoices"] and out["us_apps"] == ["other"]

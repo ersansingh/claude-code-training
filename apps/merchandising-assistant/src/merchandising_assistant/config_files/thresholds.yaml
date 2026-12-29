@@ -1,0 +1,17 @@
+# Changing a value here needs no code change (NFR-14).
+lookback_days: 7
+volume_band: "0.20"
+audit_retention_months: 13
+unknown_reference_retry_hours: 24
+supplier_change_flag: "0.25"
+max_file_bytes: 52428800
+max_file_rows: 1000000
+transient_retries: 3
+retry_backoff_seconds: 1
+micro_batch_seconds: 300
+freshness_check_seconds: 60
+supplier_age_alert_minutes: 45
+# Used when a store has no published time zone. The offset applies only where the
+# zone database is missing (Windows without tzdata).
+store_timezone: America/New_York
+store_utc_offset_hours: -5

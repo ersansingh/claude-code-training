@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf }}">
+  <title>{% block title %}{% endblock %} - Merchandising assistant</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <p>Merchandising assistant</p>
+    <button type="button" data-signout>Sign out</button>
+  </header>
+  <main id="main">
+    <h1>{{ self.title() }}</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Implements: T-007, SC-30, ADR-07
+# Implements: T-007, T-145, SC-30, ADR-07
 # A/B experiments (qe/ab-testing): run on demand with the separate, budget-capped evaluation key
 # and synthetic data only (SC-30). The report (decision and statistics) is uploaded.
 name: qe-ab
@@ -42,6 +42,7 @@ jobs:
           AB_DATASET_URI: ${{ vars.AB_DATASET_URI }} # synthetic data only (SC-30)
         run: |
           [[ "$APP" =~ ^[a-z0-9][a-z0-9-]*$ && -d "qe/ab-testing/$APP" ]] || { echo "::error::unknown app"; exit 1; }
+          [ "$APP" != merchandising-assistant ] || { echo "::error::use the ma-evaluation workflow"; exit 1; }
           [[ -z "$EXPERIMENT" || "$EXPERIMENT" =~ ^[a-z0-9-]+$ ]] || { echo "::error::invalid experiment"; exit 1; }
           if [ -n "$AB_DATASET_URI" ]; then
             mkdir -p "$RUNNER_TEMP/ab-dataset"

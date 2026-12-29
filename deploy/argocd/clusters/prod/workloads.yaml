@@ -14,6 +14,10 @@ spec:
         revision: main
         files:
           - path: deploy/*/prod/values.yaml
+      # Apps whose values name a platform belong to another cluster (clusters/prod-us).
+      selector:
+        matchExpressions:
+          - {key: platform, operator: DoesNotExist}
   syncPolicy:
     applicationsSync: create-update      # never delete a prod Application from the generator
     preserveResourcesOnDeletion: true

@@ -77,6 +77,57 @@ variable "log_retention_days" {
   type    = number
   default = 400
 }
+variable "github_environment" {
+  description = "Name used by GitHub environments, OIDC roles and the state prefix; empty means var.env."
+  type        = string
+  default     = ""
+}
+variable "interface_endpoints" {
+  description = "Interface VPC endpoints; null keeps the network module's list."
+  type        = list(string)
+  default     = null
+}
+variable "s3_endpoint_bucket_arns" {
+  type    = list(string)
+  default = []
+}
+variable "pipeline_apps" {
+  description = "Data-pipeline apps (deploy/<app>/<env>/infra.yaml with a platform key), keyed by app name."
+  type = map(object({
+    raw_expire_days    = number
+    digest_lock_days   = number
+    secrets            = list(string)
+    budget_monthly_usd = number
+    intake = object({
+      enabled       = bool
+      suppliers     = map(object({ ssh_public_key = string }))
+      allowed_cidrs = optional(list(string), []) # supplier networks allowed to reach SFTP
+    })
+    dms = object({
+      enabled        = bool
+      instance_class = optional(string, "dms.t3.medium")
+      # The account-level dms-vpc-role: true in one environment per account that has none.
+      create_vpc_role = optional(bool, false)
+      sources = optional(map(object({ # keyed pos or erp
+        engine      = string
+        database    = string
+        secret_arn  = string
+        secret_role = string
+        tables = list(object({
+          schema    = string
+          table     = string
+          rename_to = optional(string)
+          exclude   = optional(list(string), [])
+        }))
+      })), {})
+    })
+    database = object({
+      instance_class = optional(string, "db.t4g.medium")
+      multi_az       = optional(bool, false)
+    })
+  }))
+  default = {}
+}
 variable "apps" {
   description = "Apps deployed to this environment, keyed by app name (= namespace = service account)."
   type = map(object({

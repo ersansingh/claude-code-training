@@ -1,0 +1,12 @@
+[project]
+name = "merchandising-assistant-e2e"
+version = "0.1.0"
+description = "End-to-end acceptance and contract tests against a running environment (BASE_URL) for merchandising-assistant"
+requires-python = ">=3.12"
+dependencies = ["common-testkit", "httpx>=0.28", "pyyaml>=6.0", "schemathesis>=4.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+common-testkit = { workspace = true }

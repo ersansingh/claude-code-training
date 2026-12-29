@@ -1,0 +1,10 @@
+# Required IDs that no qe/ or unit test verifies, with the reason and who verifies them instead.
+# check_tests.py accepts an ID here only with a reason and an owner.
+waivers:
+  EXIT-M4:
+    reason: >-
+      People-only milestone (T-149 to T-151): privacy and legal decisions, real sources and identity provider,
+      the paid evaluation on business-verified questions and the release sign-off. Nothing in it is done, and no
+      test can stand in for it.
+    owner: Product owner with the security, privacy and data source owners
+

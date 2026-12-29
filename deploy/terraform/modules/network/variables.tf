@@ -30,7 +30,13 @@ variable "egress_allowed_domains" {
 variable "interface_endpoints" {
   description = "AWS services reached privately through interface VPC endpoints."
   type        = list(string)
+  nullable    = false
   default     = ["ecr.api", "ecr.dkr", "sts", "logs", "monitoring", "secretsmanager", "kms", "eks", "eks-auth", "ec2", "elasticloadbalancing", "autoscaling"]
+}
+variable "s3_endpoint_bucket_arns" {
+  description = "Restrict the S3 gateway endpoint to these bucket ARNs (patterns allowed). Empty keeps full access."
+  type        = list(string)
+  default     = []
 }
 variable "kms_key_arn" {
   type = string

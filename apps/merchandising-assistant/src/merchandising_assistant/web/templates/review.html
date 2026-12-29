@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<section aria-labelledby="loads">
+  <h2 id="loads">Blocked loads</h2>
+  {% for load in loads %}
+  <article>
+    <h3>{{ load.dataset }}: {{ load.check }}</h3>
+    <p>{{ load.violation }} ({{ load.record_count }} records, {{ load.status }})</p>
+    {% if load.status == "blocked" %}
+    <form data-send="/v1/review/blocked-loads/{{ load.load_id }}/replays"><button type="submit">Replay</button></form>
+    {% endif %}
+    {% if load.supplier_file_id %}
+    <form data-file="{{ load.supplier_file_id }}"><button type="submit">Get supplier file</button></form>
+    {% endif %}
+  </article>
+  {% else %}<p>Nothing is blocked.</p>{% endfor %}
+</section>
+<section aria-labelledby="items">
+  <h2 id="items">Quarantined records</h2>
+  {% for item in items %}
+  <article>
+    <h3>{{ item.dataset }}: {{ item.reason_code }}</h3>
+    <dl>{% for k, v in item.record.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    <form data-send="/v1/review/quarantine-items/{{ item.item_id }}/corrections">
+      <label for="column-{{ item.item_id }}">Column</label>
+      <input id="column-{{ item.item_id }}" name="column" required>
+      <label for="value-{{ item.item_id }}">Corrected value</label>
+      <input id="value-{{ item.item_id }}" name="value">
+      <label for="why-{{ item.item_id }}">Reason</label>
+      <input id="why-{{ item.item_id }}" name="reason" maxlength="500" required>
+      <button type="submit">Correct</button>
+    </form>
+  </article>
+  {% else %}<p>No open records.</p>{% endfor %}
+</section>
+<section aria-labelledby="late">
+  <h2 id="late">Late records</h2>
+  {% for record in late %}
+  <article>
+    <h3>{{ record.dataset }}: {{ record.event_date }} ({{ record.days_late }} days late)</h3>
+    <dl>{% for k, v in record.record.items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    <form data-send="/v1/review/late-records/decisions">
+      <input type="hidden" name="record_ids" value="{{ record.record_id }}">
+      <label for="decide-{{ record.record_id }}">Decision</label>
+      <select id="decide-{{ record.record_id }}" name="decision"><option>release</option><option>reject</option></select>
+      <label for="late-why-{{ record.record_id }}">Reason</label>
+      <input id="late-why-{{ record.record_id }}" name="reason" maxlength="500" required>
+      <button type="submit">Decide</button>
+    </form>
+  </article>
+  {% else %}<p>No held records.</p>{% endfor %}
+</section>
+<section aria-labelledby="matches">
+  <h2 id="matches">Possible duplicates</h2>
+  {% for match in matches %}
+  <article>
+    <h3>{{ match.entity_type }} ({{ match.similarity }})</h3>
+    <ul>{% for c in match.candidates %}<li>{{ c.source_id }}: {{ c.name }}</li>{% endfor %}</ul>
+    <form data-send="/v1/review/entity-matches/{{ match.match_id }}/decision">
+      <label for="match-{{ match.match_id }}">Decision</label>
+      <select id="match-{{ match.match_id }}" name="decision"><option>merge</option><option>keep_separate</option></select>
+      <label for="match-why-{{ match.match_id }}">Reason</label>
+      <input id="match-why-{{ match.match_id }}" name="reason" maxlength="500" required>
+      <button type="submit">Decide</button>
+    </form>
+  </article>
+  {% else %}<p>Nothing to review.</p>{% endfor %}
+</section>
+{% endblock %}

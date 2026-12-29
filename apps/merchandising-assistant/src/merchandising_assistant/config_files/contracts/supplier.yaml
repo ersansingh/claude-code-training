@@ -1,0 +1,11 @@
+version: "1"
+dataset: supplier
+source_table: erp.supplier
+target: curated.supplier
+owner: ERP owner
+key: [supplier_id]
+# Contact details are dropped; the company name is kept.
+personal_data: [contact_name, contact_email, contact_phone]
+columns:
+  supplier_id: {type: identifier}
+  name: {type: text}

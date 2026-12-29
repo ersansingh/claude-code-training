@@ -3,10 +3,12 @@
 # Apps are discovered: every deploy/<app>/<env>/infra.yaml is one app's cloud resources.
 locals {
   app_infra_files = fileset("${path.module}/../..", "*/${var.env}/infra.yaml")
-  apps = {
+  app_infra = {
     for f in local.app_infra_files :
     split("/", f)[0] => yamldecode(file("${path.module}/../../${f}"))
   }
+  # An app that names another platform belongs to that platform's roots (deploy/<env>-us), never here.
+  apps = { for k, v in local.app_infra : k => v if try(v.platform, "eu-west-1") == "eu-west-1" }
 }
 
 provider "aws" {

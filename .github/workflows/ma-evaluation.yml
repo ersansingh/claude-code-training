@@ -1,0 +1,62 @@
+# Implements: T-145, T-146, NFR-03, NFR-08, SC-16
+# The paid release evaluation and A/B runs of merchandising-assistant. Started by hand only, never on a
+# pull request. The "ma-eval" environment must have required reviewers and hold its own budget-capped
+# key (ANTHROPIC_MA_EVAL_API_KEY). Synthetic data only.
+name: ma-evaluation
+run-name: ma-evaluation ${{ inputs.what }} ${{ inputs.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: Release gate, or the model and effort experiments
+        required: true
+        type: choice
+        options: [gate, experiments]
+      sha:
+        description: Full commit SHA to evaluate (the image tag); promotion to prod requires its gate
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ma-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: ma-eval
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check out the commit to evaluate, which must be on main
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit SHA"; exit 1; }
+          git merge-base --is-ancestor "$SHA" HEAD
+          git checkout --detach "$SHA"
+      - uses: ./.github/actions/setup-toolchain
+      - name: Run (spends API money)
+        shell: bash
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_MA_EVAL_API_KEY }}
+          MA_EVAL_APPROVED: "yes"
+          WHAT: ${{ inputs.what }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] || { echo "::error::no evaluation key: a skipped run would look green"; exit 1; }
+          case "$WHAT" in gate) filter=test_live_model ;; experiments) filter=test_run_experiment ;; *) exit 1 ;; esac
+          PYTEST_ADDOPTS="-k $filter" ./gradlew uvSync ":qe:ab-testing:merchandising-assistant:abTest"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ma-evaluation-${{ inputs.what }}
+          path: qe/ab-testing/merchandising-assistant/build/
+          if-no-files-found: ignore

@@ -233,3 +233,6 @@ deploy/*/local/.env
 # Terraform plan files (CI artifacts; may contain sensitive values)
 tfplan
 *.tfplan
+
+# Merchandising assistant local stand-in data
+.ma-local/

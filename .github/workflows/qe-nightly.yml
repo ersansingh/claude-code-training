@@ -1,4 +1,4 @@
-# Implements: T-038, T-053, NFR-03, NFR-12
+# Implements: T-038, T-053, T-145, NFR-03, NFR-12
 # Nightly: every integration suite on a hosted runner (Docker available), then e2e and nft against
 # the test environment from its VPC runner, so drift and flaky dependencies show up before a release.
 name: qe-nightly
@@ -26,6 +26,7 @@ jobs:
     outputs:
       itest: ${{ steps.a.outputs.itest }}
       apps: ${{ steps.list.outputs.apps }}
+      us_apps: ${{ steps.list.outputs.us_apps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,9 +34,17 @@ jobs:
       - id: a
         run: python3 .github/scripts/affected_projects.py --all
       - id: list
+        env:
+          US: ${{ steps.a.outputs.us_apps }}
         run: |
-          apps=$(find qe/e2e qe/nft -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -u | python3 -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
-          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          find qe/e2e qe/nft -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -u | python3 -c '
+          import json, os, sys
+          apps = [line.strip() for line in sys.stdin if line.strip()]
+          us = set(json.loads(os.environ["US"]))
+          # One BASE_URL per platform: an app of another platform never runs against this one.
+          print("apps=" + json.dumps([a for a in apps if a not in us]))
+          print("us_apps=" + json.dumps([a for a in apps if a in us]))
+          ' >> "$GITHUB_OUTPUT"
 
   itest:
     needs: suites
@@ -86,6 +95,53 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-${{ matrix.app }}
+          path: |
+            qe/e2e/${{ matrix.app }}/build/
+            qe/nft/${{ matrix.app }}/build/
+          if-no-files-found: ignore
+
+  # us-east-1 apps: off until a person enables it (their end-to-end tests call a real, paid model).
+  # Load is limited to the health scenario; full load, volume and restore runs are started by hand.
+  test-env-us:
+    needs: suites
+    if: needs.suites.outputs.us_apps != '[]' && vars.US_QE_ENABLED == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.suites.outputs.us_apps) }}
+    runs-on: [self-hosted, linux, vpc-test-us]
+    environment: test-us-qe
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+      - env:
+          APP: ${{ matrix.app }}
+          BASE_URL: ${{ vars.BASE_URL }}
+          QE_API_KEY: ${{ secrets.QE_API_KEY }}
+          ENVIRONMENT: test
+          QE_REQUIRE_TARGET: "1"
+          E2E_SESSION_COOKIE_MERCHANDISER: ${{ secrets.E2E_SESSION_COOKIE_MERCHANDISER }}
+          E2E_CSRF_TOKEN_MERCHANDISER: ${{ secrets.E2E_CSRF_TOKEN_MERCHANDISER }}
+          E2E_SESSION_COOKIE_MERCHANDISER2: ${{ secrets.E2E_SESSION_COOKIE_MERCHANDISER2 }}
+          E2E_CSRF_TOKEN_MERCHANDISER2: ${{ secrets.E2E_CSRF_TOKEN_MERCHANDISER2 }}
+          E2E_SESSION_COOKIE_DATA_STEWARD: ${{ secrets.E2E_SESSION_COOKIE_DATA_STEWARD }}
+          E2E_CSRF_TOKEN_DATA_STEWARD: ${{ secrets.E2E_CSRF_TOKEN_DATA_STEWARD }}
+          E2E_SESSION_COOKIE_AUDITOR: ${{ secrets.E2E_SESSION_COOKIE_AUDITOR }}
+          E2E_CSRF_TOKEN_AUDITOR: ${{ secrets.E2E_CSRF_TOKEN_AUDITOR }}
+          E2E_SESSION_COOKIE_DATA_ENGINEER: ${{ secrets.E2E_SESSION_COOKIE_DATA_ENGINEER }}
+          E2E_CSRF_TOKEN_DATA_ENGINEER: ${{ secrets.E2E_CSRF_TOKEN_DATA_ENGINEER }}
+        run: |
+          tasks=()
+          [ -d "qe/e2e/$APP" ] && tasks+=(":qe:e2e:$APP:e2eTest")
+          ./gradlew uvSync "${tasks[@]}" --continue
+          if [ -d "qe/nft/$APP" ]; then PYTEST_ADDOPTS="-k health" ./gradlew uvSync ":qe:nft:$APP:nftTest"; fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-us-${{ matrix.app }}
           path: |
             qe/e2e/${{ matrix.app }}/build/
             qe/nft/${{ matrix.app }}/build/

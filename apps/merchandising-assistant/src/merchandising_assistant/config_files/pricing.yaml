@@ -1,0 +1,5 @@
+# USD per million tokens. Verify against current Anthropic pricing before release.
+us_multiplier: "1.1"
+models:
+  claude-sonnet-5-6: {input: "2.00", output: "10.00", cache_write: "2.50", cache_read: "0.10"}
+  stub: {input: "0", output: "0", cache_write: "0", cache_read: "0"}

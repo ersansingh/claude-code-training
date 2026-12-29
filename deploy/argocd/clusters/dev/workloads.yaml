@@ -14,6 +14,10 @@ spec:
         revision: main
         files:
           - path: deploy/*/dev/values.yaml
+      # Apps whose values name a platform belong to another cluster (clusters/dev-us).
+      selector:
+        matchExpressions:
+          - {key: platform, operator: DoesNotExist}
   syncPolicy:
     preserveResourcesOnDeletion: true
   template:

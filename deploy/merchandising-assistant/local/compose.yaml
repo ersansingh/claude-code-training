@@ -1,0 +1,143 @@
+# Implements: T-111, T-140, NFR-07
+# The built image with its dependencies as stand-ins: migrate, seed synthetic files, run the worker and the
+# web app. All credentials here are local-only dummies; the Claude stub costs nothing.
+#   docker compose -f deploy/merchandising-assistant/local/compose.yaml up --build -d --wait app
+#   open http://localhost:8005/auth/login
+# Needs uv.lock to list the app (./gradlew uvLock). Host ports differ from the invoice stack's.
+name: ma-local
+
+x-app: &app
+  image: merchandising-assistant:local
+  build:
+    context: ../../..
+    dockerfile: apps/merchandising-assistant/Dockerfile
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+
+x-env: &env
+  MA_ENVIRONMENT: local
+  MA_STORE_BACKEND: postgres
+  MA_DB_HOST: postgres
+  MA_DB_USER: ma_local
+  MA_DB_AUTH: password
+  PGPASSWORD: ma-local-only # pragma: allowlist secret
+  MA_MODEL_BACKEND: anthropic
+  ANTHROPIC_BASE_URL: http://claude-stub:8080
+  ANTHROPIC_API_KEY: local-stub # pragma: allowlist secret
+  MA_IDENTITY_BACKEND: stub
+  MA_RAW_BUCKET: ma-local-raw
+  AWS_ENDPOINT_URL: http://localstack:4566
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test # pragma: allowlist secret
+
+services:
+  migrate:
+    <<: *app
+    command: ["merchandising-assistant", "migrate"]
+    environment: *env
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  seed:
+    <<: *app
+    environment:
+      <<: *env
+      PYTHONPATH: /opt/standins
+    volumes:
+      - &standins ../../../apps/merchandising-assistant/src/merchandising_assistant_standins:/opt/standins/merchandising_assistant_standins:ro
+    command:
+      - python
+      - -c
+      - |
+        import boto3
+        from merchandising_assistant.adapters.s3 import S3RawStore
+        from merchandising_assistant_standins import erp, pos, supplier
+        from merchandising_assistant_standins.writer import yesterday
+        store = S3RawStore(boto3.client("s3"), "ma-local-raw")
+        if not store.list("raw/"):
+            erp.write_erp_files(store, 1, ".jsonl", yesterday())
+            pos.write_pos_files(store, 1, ".jsonl", yesterday())
+            supplier.write_supplier_file(store, "SUP001", 1, "valid", yesterday())
+    depends_on:
+      localstack: {condition: service_healthy}
+
+  worker:
+    <<: *app
+    command: ["merchandising-assistant", "worker"]
+    environment:
+      <<: *env
+      MA_WORKLOAD: pipeline
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      seed: {condition: service_completed_successfully}
+
+  app:
+    <<: *app
+    # The image holds no identity stub (SC-36): local sign-in mounts it from the source tree.
+    environment:
+      <<: *env
+      PYTHONPATH: /opt/standins
+    volumes: [*standins]
+    ports: ["127.0.0.1:8005:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    depends_on:
+      worker: {condition: service_started}
+      claude-stub: {condition: service_healthy}
+
+  postgres:
+    image: postgres:17-alpine
+    ports: ["127.0.0.1:5433:5432"]
+    environment:
+      POSTGRES_DB: merchandising
+      POSTGRES_USER: ma_local
+      POSTGRES_PASSWORD: ma-local-only # pragma: allowlist secret
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ma_local", "-d", "merchandising"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  localstack:
+    image: localstack/localstack:4.4
+    ports: ["127.0.0.1:4567:4566"]
+    environment:
+      SERVICES: s3,sqs,sns,secretsmanager
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "awslocal s3api head-bucket --bucket ma-local-raw"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  claude-stub:
+    image: wiremock/wiremock:3.13.0
+    command: ["--port", "8080", "--disable-banner"]
+    ports: ["127.0.0.1:8090:8080"]
+    volumes:
+      - ./wiremock-claude/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  identity-stub: # discovery skeleton only (no keys, no token endpoint); the app uses its in-process stub
+    image: wiremock/wiremock:3.13.0
+    command: ["--port", "8080", "--disable-banner"]
+    ports: ["127.0.0.1:8091:8080"]
+    volumes:
+      - ./wiremock-idp/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12

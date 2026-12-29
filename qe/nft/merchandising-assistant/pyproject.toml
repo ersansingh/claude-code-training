@@ -1,0 +1,12 @@
+[project]
+name = "merchandising-assistant-nft"
+version = "0.1.0"
+description = "Non-functional tests: load, latency and availability against BASE_URL for merchandising-assistant"
+requires-python = ">=3.12"
+dependencies = ["common-testkit", "httpx>=0.28", "locust>=2.32"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+common-testkit = { workspace = true }

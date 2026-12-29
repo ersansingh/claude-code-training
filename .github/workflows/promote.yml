@@ -28,6 +28,9 @@ jobs:
   promote:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # to read ma-evaluation runs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,6 +43,14 @@ jobs:
           case "$TO" in test) FROM=dev ;; pre-prod) FROM=test ;; prod) FROM=pre-prod ;; *) exit 1 ;; esac
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
           python3 .github/scripts/bump_image_tag.py --app "$APP" --env "$TO" --from-env "$FROM"
+      - name: Require the release gate for this image (T-146)
+        if: steps.bump.outputs.changed == 'true' && inputs.app == 'merchandising-assistant' && inputs.to == 'prod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ma-evaluation.yml/runs?status=success&per_page=100" \
+            | python3 .github/scripts/require_evaluation.py --tag "$TAG"
       - id: token
         if: steps.bump.outputs.changed == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

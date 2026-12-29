@@ -1,0 +1,18 @@
+# Implements: T-139, T-142
+# pre-prod cloud resources of merchandising-assistant, read only by deploy/pre-prod-us/terraform because of
+# "platform". The eu-west-1 roots skip any app that names another platform.
+platform: us
+raw_expire_days: 1095 # raw kept 3 years (HLSA 7.3)
+digest_lock_days: 400
+secrets: [anthropic-api-key, oidc-client-secret, session-keys, subject-hmac-key, deletion-subject]
+budget_monthly_usd: 100
+intake:
+  enabled: false # TODO(platform): supplier networks and public keys (T-150)
+  suppliers: {}
+  allowed_cidrs: [] # supplier networks, required when enabled
+dms:
+  enabled: false # until a source DBA has proved it per engine (T-150)
+  sources: {} # pos and erp: {engine, database, secret_arn, secret_role, tables: [{schema, table, rename_to, exclude}]}
+database:
+  instance_class: db.m7g.large
+  multi_az: false

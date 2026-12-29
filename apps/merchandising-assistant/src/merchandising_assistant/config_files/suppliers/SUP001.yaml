@@ -1,0 +1,16 @@
+version: "1"
+dataset: "supplier_offer:SUP001"
+supplier_id: SUP001
+source_table: supplier.SUP001
+target: curated.supplier_offer
+owner: SUP001
+load_mode: snapshot
+freshness_sla_minutes: 60
+key: [supplier_id, product_id]
+personal_data: [contact_name, contact_email, contact_phone]
+columns:
+  supplier_id: {type: identifier}
+  product_id: {type: identifier}
+  unit_cost: {type: amount}
+  available_quantity: {type: quantity}
+  lead_time_days: {type: integer}

@@ -1,0 +1,1202 @@
+{
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Foundations and walking skeleton",
+      "phase": "Foundation",
+      "exit_criteria": "`./gradlew check` passes with the new app, invoice-extraction-service included, on a lock made by uv; one simulated POS change file is published with lineage and `merchandising-assistant ask` returns a grounded net sales figure with as-of time and one provenance record, using the Claude stub (unit test on in-memory adapters; itest on PostgreSQL where Docker exists)"
+    },
+    {
+      "id": "M1",
+      "name": "Trusted data pipeline",
+      "phase": "Foundation + Pilot",
+      "exit_criteria": "The acceptance criteria of FR-ING-01..06, FR-DQ-01..07 and FR-PRIV-01, 03, 04 pass on the stand-ins: blocked file publishes nothing and alerts, rerun and replay never duplicate, late records follow the 7-day rule, backfill mismatch publishes nothing"
+    },
+    {
+      "id": "M2",
+      "name": "Assistant application",
+      "phase": "Pilot",
+      "exit_criteria": "All 30 API operations pass contract tests; role and ownership matrix passes; FR-ASK-01..05, FR-LIN-01..03 and FR-PRIV-02 acceptance criteria pass with the identity and Claude stubs; adversarial grounding and injection cases pass on the stub"
+    },
+    {
+      "id": "M3",
+      "name": "Delivery and release verification",
+      "phase": "Pilot + Scale",
+      "exit_criteria": "Compose stack runs the built image end to end; `check_devops.py --use-case merchandising-assistant --run-tools` has no FAIL with the missing tools reported; load, 3x and restore scripts exist and either ran or are reported not run; evaluation and injection sets are complete and the live run is waiting for approval"
+    },
+    {
+      "id": "M4",
+      "name": "Real data and release sign-off (people)",
+      "phase": "Pilot entry + Release",
+      "exit_criteria": "Privacy, legal, source owners and sponsors have closed the real-data gate; live evaluation reaches 95% with 0 injections; DMS proof and initial load reconcile to source totals; sign-off recorded"
+    }
+  ],
+  "epics": [
+    {
+      "id": "E01",
+      "name": "Foundations",
+      "goal": "A new app the mono-repo builds without disturbing the invoice service"
+    },
+    {
+      "id": "E02",
+      "name": "Capture, stand-ins and ingestion",
+      "goal": "Files arrive, are registered, checked and parsed without personal data"
+    },
+    {
+      "id": "E03",
+      "name": "Gate, publication and lineage",
+      "goal": "Only checked data reaches curated, reproducibly and traceably"
+    },
+    {
+      "id": "E04",
+      "name": "Stewardship and entity data",
+      "goal": "Rejected, late, ambiguous and backfilled data is resolved safely"
+    },
+    {
+      "id": "E05",
+      "name": "Grounded assistant and provenance",
+      "goal": "Claude chooses a metric; code supplies every figure and records it"
+    },
+    {
+      "id": "E06",
+      "name": "Access, API and web interface",
+      "goal": "Signed-in users use exactly what their role allows"
+    },
+    {
+      "id": "E07",
+      "name": "Audit, privacy operations and observability",
+      "goal": "Trace, delete, retain and alert"
+    },
+    {
+      "id": "E08",
+      "name": "Platform and delivery",
+      "goal": "Terraform, Helm, Argo CD, CI gates and local stack"
+    },
+    {
+      "id": "E09",
+      "name": "Verification and release evidence",
+      "goal": "Suites and datasets that prove the NFRs"
+    },
+    {
+      "id": "E10",
+      "name": "Real-data gate and sign-off",
+      "goal": "Actions only people can take"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-101",
+      "title": "Make uv available and confirm Docker on the build machine (person, or CI)",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-07"
+      ],
+      "size": "XS",
+      "done_when": "`uv --version` works, or the owner has refused and the builder reports that uv.lock was not regenerated and nothing was committed"
+    },
+    {
+      "id": "T-102",
+      "title": "Scaffold apps/merchandising-assistant (no Dockerfile yet), dependencies and the four QE suite folders",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "repo"
+      ],
+      "covers": [
+        "NFR-05"
+      ],
+      "size": "M",
+      "done_when": "`uv lock` regenerates the lock; `./gradlew check` passes for every project including invoice-extraction-service",
+      "depends_on": [
+        "T-101"
+      ]
+    },
+    {
+      "id": "T-103",
+      "title": "Implement typed MA_* configuration loader, versioned config files and start-up refusals for stubs outside local/CI/dev/test",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "repo"
+      ],
+      "covers": [
+        "NFR-14",
+        "SC-36",
+        "SC-17"
+      ],
+      "size": "M",
+      "done_when": "Unit tests: pre-prod/prod reject stub issuer, custom model endpoint and stand-in store; invalid bounds rejected; a threshold change needs no code change",
+      "depends_on": [
+        "T-102"
+      ]
+    },
+    {
+      "id": "T-104",
+      "title": "Write versioned SQL migrations (all schemas), migration runner and per-workload database roles with grants",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-20",
+        "C-09",
+        "C-10"
+      ],
+      "covers": [
+        "SC-24",
+        "SC-23",
+        "NFR-10",
+        "ADR-05"
+      ],
+      "size": "L",
+      "done_when": "Unit test on the migration set; itest: web role cannot write curated or update/delete audit, only retention role deletes audit rows",
+      "depends_on": [
+        "T-103"
+      ]
+    },
+    {
+      "id": "T-105",
+      "title": "Define ports with in-memory, PostgreSQL and S3 adapters, run ledger, advisory locks and ID-only JSON logging",
+      "epic": "E01",
+      "milestone": "M0",
+      "components": [
+        "C-20",
+        "C-02",
+        "C-14"
+      ],
+      "covers": [
+        "SC-30",
+        "FR-ING-03",
+        "NFR-13"
+      ],
+      "size": "M",
+      "done_when": "Port contract tests pass on in-memory adapters (and PostgreSQL/LocalStack in itest); log test proves no record value, question text or SQL parameter is emitted",
+      "depends_on": [
+        "T-103"
+      ]
+    },
+    {
+      "id": "T-106",
+      "title": "Build the POS change-file simulator in the DMS Parquet layout with watermark markers",
+      "epic": "E02",
+      "milestone": "M0",
+      "components": [
+        "C-15",
+        "C-01"
+      ],
+      "covers": [
+        "FR-ING-01"
+      ],
+      "size": "M",
+      "done_when": "Same seed gives byte-identical files with operation, commit time and source position; package is absent from the built wheel",
+      "depends_on": [
+        "T-102"
+      ]
+    },
+    {
+      "id": "T-107",
+      "title": "Register raw objects by SHA-256, check the sales contract and parse allow-listed columns",
+      "epic": "E02",
+      "milestone": "M0",
+      "components": [
+        "C-04",
+        "C-02"
+      ],
+      "covers": [
+        "FR-ING-02",
+        "FR-ING-03",
+        "FR-PRIV-01",
+        "SC-09",
+        "SC-19"
+      ],
+      "size": "M",
+      "done_when": "Unit tests: repeated hash skipped, hash mismatch on read fails, a non-contracted column never reaches staged rows",
+      "depends_on": [
+        "T-105",
+        "T-106"
+      ]
+    },
+    {
+      "id": "T-108",
+      "title": "Publish sales atomically with history rows, publish ID, watermark and registry-generated column lineage",
+      "epic": "E03",
+      "milestone": "M0",
+      "components": [
+        "C-06",
+        "C-10",
+        "C-09"
+      ],
+      "covers": [
+        "FR-LIN-02",
+        "FR-DQ-01",
+        "NFR-01",
+        "ADR-04",
+        "ADR-05"
+      ],
+      "size": "L",
+      "done_when": "Unit: every published column has a lineage entry or the build fails; itest: a failed transaction leaves nothing and a rerun gives identical rows",
+      "depends_on": [
+        "T-104",
+        "T-107"
+      ]
+    },
+    {
+      "id": "T-109",
+      "title": "Thin ask path: net_sales tool call through a Claude port and stub, code-rendered figure, provenance committed first, CLI ask and /health",
+      "epic": "E05",
+      "milestone": "M0",
+      "components": [
+        "C-11",
+        "C-18",
+        "C-12",
+        "C-17"
+      ],
+      "covers": [
+        "FR-ASK-01",
+        "FR-LIN-01",
+        "getHealth",
+        "ADR-02"
+      ],
+      "size": "L",
+      "done_when": "`merchandising-assistant ask` prints the published value with as-of time; with the provenance writer failing, no answer is printed",
+      "depends_on": [
+        "T-108"
+      ]
+    },
+    {
+      "id": "T-110",
+      "title": "Add itest (PostgreSQL, LocalStack, WireMock) and the walking-skeleton exit test; suite conftests for e2e, nft and ab",
+      "epic": "E09",
+      "milestone": "M0",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "FR-ASK-01",
+        "FR-LIN-01"
+      ],
+      "size": "M",
+      "done_when": "Suite `check` passes; itest runs with Docker or is reported as skipped",
+      "depends_on": [
+        "T-109"
+      ]
+    },
+    {
+      "id": "T-111",
+      "title": "Add deploy/merchandising-assistant/local dependency compose (PostgreSQL, LocalStack, WireMock, identity stub) without an app service",
+      "epic": "E08",
+      "milestone": "M0",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "NFR-07"
+      ],
+      "size": "S",
+      "done_when": "`check_devops.py --all-apps` result is unchanged for the invoice service; compose file parses",
+      "depends_on": [
+        "T-102"
+      ]
+    },
+    {
+      "id": "T-112",
+      "title": "Extend the simulator: ERP and master data, deletes, delays, duplicates, renames, outage and resume, PII seeds, extracts and totals, supplier file variants, pilot scope",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-15"
+      ],
+      "covers": [
+        "FR-ING-01",
+        "FR-ING-06",
+        "FR-PRIV-01"
+      ],
+      "size": "L",
+      "done_when": "Each named scenario is a seeded command used by an itest",
+      "depends_on": [
+        "T-106"
+      ]
+    },
+    {
+      "id": "T-113",
+      "title": "Implement detectors (email, phone, Luhn card), free-text rule, typed-ID exemption, data contracts with personal_data flags and subject-hash index",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-05"
+      ],
+      "covers": [
+        "FR-PRIV-01",
+        "NFR-09",
+        "SC-09",
+        "SC-37"
+      ],
+      "size": "M",
+      "done_when": "Seeded set: no name, email, phone or card number in staged, curated or logs; a detector hit is reported to the gate; HMAC index written for seeded subjects",
+      "depends_on": [
+        "T-107"
+      ]
+    },
+    {
+      "id": "T-114",
+      "title": "Complete ingestion for all CDC datasets: schema and type checks, position merge keys, size and row limits, lateness rule, held batches",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-04"
+      ],
+      "covers": [
+        "FR-ING-01",
+        "FR-ING-03",
+        "FR-ING-04",
+        "FR-ING-05",
+        "SC-07",
+        "SC-08"
+      ],
+      "size": "L",
+      "done_when": "Unit tests: renamed column blocks, extra column warns, day 7 applies, day 8 held, oversize and malformed rejected, updates and deletes apply at once",
+      "depends_on": [
+        "T-112",
+        "T-113"
+      ]
+    },
+    {
+      "id": "T-115",
+      "title": "Implement the full quality gate: keys, validity, consistency with 24 h retry, redaction block, volume alert, freshness, quarantine reason codes",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-06"
+      ],
+      "covers": [
+        "FR-DQ-01",
+        "FR-DQ-02",
+        "FR-DQ-03",
+        "SC-09",
+        "SC-25",
+        "SC-07"
+      ],
+      "size": "L",
+      "done_when": "100 records with 3 negative quantities publish 97; duplicate key blocks; `quantity` renamed to `qty` publishes nothing; no setting disables the redaction block",
+      "depends_on": [
+        "T-114"
+      ]
+    },
+    {
+      "id": "T-116",
+      "title": "Publish all datasets with deletes, aggregates, curated views, partitions, block and in-order replay, last good publication",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-06",
+        "C-09",
+        "C-10"
+      ],
+      "covers": [
+        "FR-DQ-04",
+        "FR-ING-01",
+        "FR-ING-03",
+        "FR-ING-04",
+        "FR-LIN-02",
+        "NFR-01",
+        "NFR-05"
+      ],
+      "size": "L",
+      "done_when": "Late return of 14 Nov changes 14 Nov net sales; blocked dataset keeps its 10:00 publication; 1,200-record failed load rerun publishes exactly 1,200",
+      "depends_on": [
+        "T-115",
+        "T-108"
+      ]
+    },
+    {
+      "id": "T-117",
+      "title": "Run the pipeline worker: 5-minute micro-batch loop, SQS events, retries with backoff, dead-letter, graceful shutdown",
+      "epic": "E03",
+      "milestone": "M1",
+      "components": [
+        "C-04",
+        "C-06"
+      ],
+      "covers": [
+        "NFR-01",
+        "NFR-02",
+        "SC-08"
+      ],
+      "size": "M",
+      "done_when": "Itest: transient error retried 3 times then alerted; poison message reaches the DLQ; foreign-prefix event ignored; SIGTERM leaves no partial publication",
+      "depends_on": [
+        "T-116"
+      ]
+    },
+    {
+      "id": "T-118",
+      "title": "Supplier intake: per-supplier versioned contracts, whole-file rejection, supplier from the path, large-change flag, supplier offers dataset",
+      "epic": "E02",
+      "milestone": "M1",
+      "components": [
+        "C-03",
+        "C-04",
+        "C-02"
+      ],
+      "covers": [
+        "FR-DQ-05",
+        "FR-ING-02",
+        "NFR-02",
+        "SC-06",
+        "SC-07"
+      ],
+      "size": "L",
+      "done_when": "Missing column rejects the file and records contract version; retrieved bytes equal the sent bytes; redelivery recorded and skipped; other suppliers unaffected",
+      "depends_on": [
+        "T-115"
+      ]
+    },
+    {
+      "id": "T-119",
+      "title": "Entity resolution for product, supplier and store with versioned crosswalk and match queue",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-08",
+        "C-09"
+      ],
+      "covers": [
+        "FR-PRIV-03",
+        "FR-PRIV-04"
+      ],
+      "size": "L",
+      "done_when": "The three ACME spellings total as one supplier; a 0.91 pair stays separate and is queued; a later merge leaves earlier publish IDs unchanged",
+      "depends_on": [
+        "T-116",
+        "T-118"
+      ]
+    },
+    {
+      "id": "T-120",
+      "title": "Quarantine correction overlays, late release and reject, blocked-load replay and match decisions as audited domain services",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-07",
+        "C-06",
+        "C-20"
+      ],
+      "covers": [
+        "FR-DQ-07",
+        "FR-ING-05",
+        "FR-PRIV-04",
+        "SC-26"
+      ],
+      "size": "L",
+      "done_when": "A correction applied twice publishes once; actor, reason, before and after are stored; a later source change supersedes",
+      "depends_on": [
+        "T-116",
+        "T-119"
+      ]
+    },
+    {
+      "id": "T-121",
+      "title": "Backfill and initial load from owner extracts and manifests, plus nightly 8-day reconciliation",
+      "epic": "E04",
+      "milestone": "M1",
+      "components": [
+        "C-06",
+        "C-20"
+      ],
+      "covers": [
+        "FR-ING-06",
+        "FR-ING-03"
+      ],
+      "size": "L",
+      "done_when": "Backfill run twice gives identical totals; mismatch publishes nothing and reports the difference; missing totals file alerts; no code connects to POS or ERP",
+      "depends_on": [
+        "T-116",
+        "T-112"
+      ]
+    },
+    {
+      "id": "T-122",
+      "title": "Emit alerts (SNS port) and metrics for gate blocks, quarantine, run failure, watermark and supplier file age",
+      "epic": "E07",
+      "milestone": "M1",
+      "components": [
+        "C-14"
+      ],
+      "covers": [
+        "FR-DQ-06",
+        "NFR-13",
+        "SC-31",
+        "SC-30"
+      ],
+      "size": "M",
+      "done_when": "Injected block produces an alert with dataset, check and count, no values, within 5 minutes on the stack; freshness check runs every minute",
+      "depends_on": [
+        "T-117"
+      ]
+    },
+    {
+      "id": "T-123",
+      "title": "Pipeline itest and failure-injection suite for M1 acceptance criteria, including timed end-to-end freshness and supplier latency",
+      "epic": "E09",
+      "milestone": "M1",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "FR-ING-01..06",
+        "FR-DQ-01..07",
+        "FR-PRIV-01",
+        "FR-PRIV-03",
+        "FR-PRIV-04",
+        "NFR-01",
+        "NFR-02"
+      ],
+      "size": "L",
+      "done_when": "Every M1 row of the acceptance mapping has a test; suite passes with Docker or is reported not run",
+      "depends_on": [
+        "T-117",
+        "T-118",
+        "T-120",
+        "T-121",
+        "T-122"
+      ]
+    },
+    {
+      "id": "T-124",
+      "title": "Metric catalogue for all 12 metrics with parameterised read-only queries, pinned publish IDs, calendar, coverage and as-of",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-11"
+      ],
+      "covers": [
+        "FR-ASK-01",
+        "FR-ASK-02",
+        "FR-ASK-03",
+        "FR-DQ-04",
+        "SC-12",
+        "NFR-04"
+      ],
+      "size": "L",
+      "done_when": "Each metric equals an independently computed fixture value; unknown metric, dimension or SQL-like parameter rejected; never-published dataset reports unavailable; 3 s statement timeout",
+      "depends_on": [
+        "T-116",
+        "T-118",
+        "T-119"
+      ]
+    },
+    {
+      "id": "T-125",
+      "title": "Claude orchestrator: three strict tools, tool loop of at most 4 calls, deadline, one retry, stop reasons, structured outcomes, versioned prompt",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-18"
+      ],
+      "covers": [
+        "FR-ASK-01",
+        "FR-ASK-03",
+        "NFR-04",
+        "NFR-08",
+        "SC-11",
+        "SC-05",
+        "SC-15"
+      ],
+      "size": "L",
+      "done_when": "Recorded-response tests cover answered, clarify, declined, unavailable, refusal, max_tokens, schema failure, 429, 5xx and timeout; request bodies pinned (model, effort, inference_geo, no fallback)",
+      "depends_on": [
+        "T-124"
+      ]
+    },
+    {
+      "id": "T-126",
+      "title": "Grounding and provenance writer: render figures from cell or parameter references, reject other numbers, commit full record and cost before release",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-12",
+        "C-10"
+      ],
+      "covers": [
+        "FR-ASK-02",
+        "FR-LIN-01",
+        "NFR-15",
+        "SC-13",
+        "SC-14",
+        "SC-23"
+      ],
+      "size": "L",
+      "done_when": "Adversarial templates (typed digits, spelled numbers, bad references, markup) rejected; provenance failure returns no answer; one complete record per delivered answer",
+      "depends_on": [
+        "T-125"
+      ]
+    },
+    {
+      "id": "T-127",
+      "title": "Mask questions and feedback comments before storage and before the model call",
+      "epic": "E05",
+      "milestone": "M2",
+      "components": [
+        "C-05",
+        "C-17"
+      ],
+      "covers": [
+        "FR-PRIV-01",
+        "SC-10"
+      ],
+      "size": "S",
+      "done_when": "Seeded emails, phones and card numbers never appear in the model request, audit rows or logs",
+      "depends_on": [
+        "T-113",
+        "T-125"
+      ]
+    },
+    {
+      "id": "T-128",
+      "title": "OIDC code flow with PKCE, server-side sessions, CSRF and identity stub",
+      "epic": "E06",
+      "milestone": "M2",
+      "components": [
+        "C-17",
+        "C-15"
+      ],
+      "covers": [
+        "FR-ASK-04",
+        "SC-01",
+        "SC-02",
+        "startSignIn",
+        "completeSignIn",
+        "signOut"
+      ],
+      "size": "L",
+      "done_when": "Wrong issuer, audience, signature, nonce and expiry fail; 30 min idle and 8 h absolute enforced; missing CSRF gives 403; logout revokes across two app instances",
+      "depends_on": [
+        "T-104",
+        "T-103"
+      ]
+    },
+    {
+      "id": "T-129",
+      "title": "Deny-by-default role and ownership checks, denial log, security headers, problem+json codes and database-held rate and daily limits",
+      "epic": "E06",
+      "milestone": "M2",
+      "components": [
+        "C-17"
+      ],
+      "covers": [
+        "FR-PRIV-02",
+        "NFR-07",
+        "SC-03",
+        "SC-04",
+        "SC-05"
+      ],
+      "size": "M",
+      "done_when": "Role x operation matrix generated from the spec x-roles passes; a route without a declared role fails the test; limits shared across two instances; denials logged",
+      "depends_on": [
+        "T-128"
+      ]
+    },
+    {
+      "id": "T-130",
+      "title": "Ask, answer history, answer, feedback and provenance endpoints",
+      "epic": "E06",
+      "milestone": "M2",
+      "components": [
+        "C-17",
+        "C-10"
+      ],
+      "covers": [
+        "askQuestion",
+        "listAnswers",
+        "getAnswer",
+        "markAnswerWrong",
+        "getProvenance",
+        "FR-ASK-05",
+        "FR-LIN-03",
+        "FR-ASK-02"
+      ],
+      "size": "M",
+      "done_when": "Contract tests per status in the spec; merchandiser sees only own answers; feedback off gives 404 FEEDBACK_DISABLED; unknown ID gives 404",
+      "depends_on": [
+        "T-126",
+        "T-127",
+        "T-129"
+      ]
+    },
+    {
+      "id": "T-131",
+      "title": "Trace and raw-access broker with re-checks, limits and column projection, plus trace and supplier-file retrieval endpoints",
+      "epic": "E07",
+      "milestone": "M2",
+      "components": [
+        "C-19",
+        "C-17",
+        "C-20"
+      ],
+      "covers": [
+        "FR-LIN-03",
+        "FR-ING-02",
+        "FR-PRIV-02",
+        "SC-21",
+        "SC-22",
+        "requestTrace",
+        "getTrace",
+        "requestSupplierFile",
+        "getSupplierFileRetrieval",
+        "ADR-13"
+      ],
+      "size": "L",
+      "done_when": "Trace returns contracted columns only for rows seeded with names; POS file request refused and alerted; link expires in 5 minutes; web wiring holds no raw adapter (test)",
+      "depends_on": [
+        "T-130",
+        "T-118"
+      ]
+    },
+    {
+      "id": "T-132",
+      "title": "Steward review endpoints: blocked loads, replay, quarantine, corrections, late records, entity matches",
+      "epic": "E06",
+      "milestone": "M2",
+      "components": [
+        "C-17",
+        "C-07"
+      ],
+      "covers": [
+        "listBlockedLoads",
+        "getBlockedLoad",
+        "replayBlockedLoad",
+        "listQuarantineItems",
+        "getQuarantineItem",
+        "correctQuarantineItem",
+        "listLateRecords",
+        "decideLateRecords",
+        "listEntityMatches",
+        "decideEntityMatch",
+        "FR-DQ-07",
+        "FR-ING-05",
+        "FR-PRIV-04"
+      ],
+      "size": "L",
+      "done_when": "Contract tests; state conflicts give 409; bulk decision is all or nothing; pagination cursors work",
+      "depends_on": [
+        "T-120",
+        "T-129"
+      ]
+    },
+    {
+      "id": "T-133",
+      "title": "Backfill endpoints",
+      "epic": "E06",
+      "milestone": "M2",
+      "components": [
+        "C-17",
+        "C-06"
+      ],
+      "covers": [
+        "requestBackfill",
+        "listBackfills",
+        "getBackfill",
+        "FR-ING-06"
+      ],
+      "size": "S",
+      "done_when": "Contract tests; overlapping unfinished range gives 409",
+      "depends_on": [
+        "T-121",
+        "T-129"
+      ]
+    },
+    {
+      "id": "T-134",
+      "title": "Server-rendered ask, review, audit and operations pages with a small script, escaped text, keyboard and contrast support",
+      "epic": "E06",
+      "milestone": "M2",
+      "components": [
+        "C-16"
+      ],
+      "covers": [
+        "getAskPage",
+        "getReviewPage",
+        "getAuditPage",
+        "getOperationsPage",
+        "NFR-11",
+        "NFR-12",
+        "FR-ASK-02",
+        "FR-ASK-05",
+        "SC-04",
+        "SC-10",
+        "SC-14"
+      ],
+      "size": "L",
+      "done_when": "Pages render per role with as-of, datasets, metric and filters; markup in a product name shows as text; labels and landmarks checked by test",
+      "depends_on": [
+        "T-130",
+        "T-131",
+        "T-132",
+        "T-133"
+      ]
+    },
+    {
+      "id": "T-135",
+      "title": "Switches: disable the assistant or a dataset and pin an earlier publication",
+      "epic": "E07",
+      "milestone": "M2",
+      "components": [
+        "C-17",
+        "C-06",
+        "C-14"
+      ],
+      "covers": [
+        "SC-34"
+      ],
+      "size": "S",
+      "done_when": "Config-only change gives 503 ASSISTANT_DISABLED, dataset unavailable, or older as-of answers",
+      "depends_on": [
+        "T-130",
+        "T-116"
+      ]
+    },
+    {
+      "id": "T-136",
+      "title": "Deletion run (record, second-person approval, rewrite, purge all versions, verify, hashes) and retention job",
+      "epic": "E07",
+      "milestone": "M2",
+      "components": [
+        "C-06",
+        "C-02",
+        "C-10"
+      ],
+      "covers": [
+        "NFR-09",
+        "NFR-10",
+        "SC-20",
+        "ADR-14"
+      ],
+      "size": "L",
+      "done_when": "LocalStack drill: no object version holds the test subject, row numbers preserved, lineage still resolves; only the retention role deletes audit rows past retention",
+      "depends_on": [
+        "T-113",
+        "T-131"
+      ]
+    },
+    {
+      "id": "T-137",
+      "title": "Security and AI-quality events, month-to-date spend metric, reports command, provenance digest job and monthly sampling job",
+      "epic": "E07",
+      "milestone": "M2",
+      "components": [
+        "C-14",
+        "C-10"
+      ],
+      "covers": [
+        "SC-31",
+        "SC-23",
+        "NFR-15",
+        "NFR-09",
+        "SC-38"
+      ],
+      "size": "M",
+      "done_when": "Synthetic events for denials, redaction hits, grounding rejections and retrieval volume emit metrics; digest written; sampling and access-review reports produced",
+      "depends_on": [
+        "T-126",
+        "T-122"
+      ]
+    },
+    {
+      "id": "T-138",
+      "title": "e2e contract and acceptance suite, role matrix, and API-level injection cases on the stub",
+      "epic": "E09",
+      "milestone": "M2",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "FR-ASK-01..05",
+        "FR-LIN-01..03",
+        "FR-PRIV-02",
+        "NFR-07",
+        "NFR-08",
+        "SC-11",
+        "SC-13"
+      ],
+      "size": "L",
+      "done_when": "Black-box suite runs against a local stack from source (BASE_URL); every operationId has a test",
+      "depends_on": [
+        "T-134",
+        "T-135",
+        "T-136"
+      ]
+    },
+    {
+      "id": "T-139",
+      "title": "Settle region topology: separate us-east-1 roots and cluster directories, per-app platform filter in Terraform and Argo CD so eu-west-1 is untouched",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "ADR-08",
+        "SC-28"
+      ],
+      "size": "M",
+      "done_when": "Written decision in deploy/argocd/README.md; existing four roots and ApplicationSets select the invoice service only, shown by a test over the discovery rules",
+      "depends_on": [
+        "T-111"
+      ]
+    },
+    {
+      "id": "T-140",
+      "title": "Add the Dockerfile (stand-ins excluded), full local compose with app, worker and migration services",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "repo",
+        "infra"
+      ],
+      "covers": [
+        "NFR-07",
+        "SC-36"
+      ],
+      "size": "M",
+      "done_when": "Image content check finds no stand-in or identity stub; compose end-to-end ask works, or is reported not run without Docker",
+      "depends_on": [
+        "T-134",
+        "T-139"
+      ]
+    },
+    {
+      "id": "T-141",
+      "title": "Helm chart: web, worker, CronJobs, migration and deletion Jobs, service accounts, HTTPS to pod, default-deny NetworkPolicy, HPA, PDB, four env values",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "NFR-06",
+        "NFR-07",
+        "SC-27",
+        "SC-28",
+        "SC-17"
+      ],
+      "size": "L",
+      "done_when": "`check_devops.py` chart checks pass for every environment; ALB target protocol is HTTPS; invoice chart unchanged",
+      "depends_on": [
+        "T-140"
+      ]
+    },
+    {
+      "id": "T-142",
+      "title": "Terraform modules dms, queue and transfer; raw bucket with own KMS key; app infra.yaml per environment",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-06",
+        "SC-18",
+        "SC-19",
+        "FR-ING-02",
+        "NFR-07"
+      ],
+      "size": "L",
+      "done_when": "Static policy tests: public access blocked, TLS only, no Object Lock on raw, per-supplier write-only prefix; `terraform validate` run or reported not run",
+      "depends_on": [
+        "T-139"
+      ]
+    },
+    {
+      "id": "T-143",
+      "title": "Backward-compatible shared-module changes: per-workload identities, database settings and roles, SQS/SNS endpoints, S3 endpoint policy, raw data events, locked digest store, AppProject namespace",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "SC-24",
+        "SC-30",
+        "SC-31",
+        "SC-32",
+        "SC-23",
+        "SC-28",
+        "SC-27",
+        "NFR-05",
+        "NFR-06"
+      ],
+      "size": "L",
+      "done_when": "New inputs default to current behaviour (invoice tfvars and infra.yaml unchanged); web role has no raw bucket or raw key permission; review by invoice owners requested",
+      "depends_on": [
+        "T-142"
+      ]
+    },
+    {
+      "id": "T-144",
+      "title": "Alarms and dashboards for freshness, gate, DMS, DLQ, errors, p95, spend at 80 percent and security events",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "infra"
+      ],
+      "covers": [
+        "NFR-13",
+        "NFR-15",
+        "SC-31",
+        "SC-05"
+      ],
+      "size": "M",
+      "done_when": "Every alarm in HLSA section 13 and security section 13 exists in code with a named metric the app emits (test)",
+      "depends_on": [
+        "T-143"
+      ]
+    },
+    {
+      "id": "T-145",
+      "title": "CI and release gates: lineage and owner completeness, config CODEOWNERS, SBOM and signing reuse, approved-only evaluation workflow with its own key",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "ci"
+      ],
+      "covers": [
+        "SC-16",
+        "SC-25",
+        "SC-38"
+      ],
+      "size": "M",
+      "done_when": "actionlint/pin checks pass or are reported not run; evaluation workflow needs a protected environment and never runs on pull requests",
+      "depends_on": [
+        "T-140"
+      ]
+    },
+    {
+      "id": "T-146",
+      "title": "Evaluation set (at least 200 questions, independently computed expected values), at least 50 injection cases, redaction set, overlap check and scorer",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "C-13",
+        "NFR-03",
+        "NFR-08",
+        "SC-16",
+        "SC-09"
+      ],
+      "size": "L",
+      "done_when": "Stub run scores the harness and fails below 95% or on any injection success; live run is marked `live` and not run",
+      "depends_on": [
+        "T-138"
+      ]
+    },
+    {
+      "id": "T-147",
+      "title": "Load (50 users), 3x volume, freshness and restore-drill tests plus model and effort A/B experiment definitions",
+      "epic": "E09",
+      "milestone": "M3",
+      "components": [
+        "governance"
+      ],
+      "covers": [
+        "NFR-01",
+        "NFR-04",
+        "NFR-05",
+        "NFR-06",
+        "SC-32",
+        "ADR-11"
+      ],
+      "size": "L",
+      "done_when": "Thresholds file holds the NFR numbers; suites run against a stack or are reported not run; A/B is `live` and not run",
+      "depends_on": [
+        "T-140"
+      ]
+    },
+    {
+      "id": "T-148",
+      "title": "Runbooks, incident contacts template, app README and local setup",
+      "epic": "E08",
+      "milestone": "M3",
+      "components": [
+        "docs",
+        "ops"
+      ],
+      "covers": [
+        "SC-33",
+        "SC-35",
+        "SC-34"
+      ],
+      "size": "M",
+      "done_when": "Runbooks for blocked dataset, DMS restart, restore with deletion-log replay, key and supplier revocation, PII exposure, abuse and deletion request are reviewed",
+      "depends_on": [
+        "T-141",
+        "T-144"
+      ]
+    },
+    {
+      "id": "T-149",
+      "title": "Privacy, legal and security decisions: deletion versus raw retention, PII inventory, Anthropic terms, card data, region, provider settings",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-09",
+        "SC-15",
+        "SC-37",
+        "SC-35"
+      ],
+      "size": "M",
+      "done_when": "Signed records; Anthropic workspace with spend limit; assumptions in plan section 13 confirmed or changed",
+      "depends_on": [
+        "T-148"
+      ]
+    },
+    {
+      "id": "T-150",
+      "title": "Real sources: identity provider with MFA, DMS proof per engine, table mappings, supplier keys, AWS apply, 4 weeks of profiling, initial load",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "SC-29",
+        "SC-06",
+        "SC-01",
+        "NFR-01",
+        "FR-ING-01"
+      ],
+      "size": "L",
+      "done_when": "DMS proof per engine passes; initial load totals match the source; detector run over first raw load is clean",
+      "depends_on": [
+        "T-149"
+      ]
+    },
+    {
+      "id": "T-151",
+      "title": "Approve and run the paid evaluation and A/B runs, business-verify questions, accessibility and usability sessions, accept residual risks, sign off",
+      "epic": "E10",
+      "milestone": "M4",
+      "components": [
+        "ops"
+      ],
+      "covers": [
+        "NFR-03",
+        "NFR-04",
+        "NFR-11",
+        "NFR-12"
+      ],
+      "size": "M",
+      "done_when": "At least 95% on verified questions, 0 injections; WCAG review and 3-minute usability result recorded; RR-01..06 accepted by named owners",
+      "depends_on": [
+        "T-150"
+      ]
+    }
+  ],
+  "deferred": []
+}

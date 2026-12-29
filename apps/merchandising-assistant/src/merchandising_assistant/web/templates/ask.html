@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Ask{% endblock %}
+{% block content %}
+{% if not enabled %}<p role="alert">The assistant is switched off.</p>{% endif %}
+<p>Do not enter personal details such as names, email addresses or card numbers.</p>
+<form data-ask>
+  <label for="question">Your question</label>
+  <textarea id="question" name="question" maxlength="1000" rows="3" required></textarea>
+  <button type="submit">Ask</button>
+</form>
+<section aria-labelledby="examples">
+  <h2 id="examples">Example questions</h2>
+  <ul>{% for example in examples %}<li>{{ example }}</li>{% endfor %}</ul>
+</section>
+<section aria-labelledby="coverage">
+  <h2 id="coverage">Data available</h2>
+  <table>
+    <tr><th scope="col">Dataset</th><th scope="col">As of</th><th scope="col">From</th><th scope="col">To</th></tr>
+    {% for name, body in datasets.items() %}
+    <tr><th scope="row">{{ name }}</th><td>{{ body.as_of }}</td><td>{{ body.first_date or "" }}</td><td>{{ body.last_date or "" }}</td></tr>
+    {% else %}
+    <tr><td colspan="4">No data is published.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+<section aria-labelledby="answers">
+  <h2 id="answers">Your recent answers</h2>
+  <div id="new-answers" aria-live="polite"></div>
+  {% for answer in answers %}
+  <article>
+    <h3>{{ answer.question }}</h3>
+    <p>{{ answer.text }}</p>
+    <dl>
+      <dt>Outcome</dt><dd>{{ answer.outcome }}</dd>
+      {% for query in answer.queries %}
+      <dt>Metric</dt><dd>{{ query.metric }}</dd>
+      <dt>Filters</dt><dd>{% for k, v in query.filters.items() %}{{ k }}={{ v }} {% else %}none{% endfor %}</dd>
+      {% endfor %}
+      {% for data in answer.datasets %}
+      <dt>Data</dt><dd>{{ data.dataset }} as of {{ data.as_of }}{% if data.lagging_sources %} (no recent change from: {{ data.lagging_sources|join(", ") }}; idle or delayed){% endif %}</dd>
+      {% endfor %}
+    </dl>
+    {% if answer.feedback %}<p>Marked as wrong.</p>{% elif feedback %}
+    <form data-send="/v1/answers/{{ answer.answer_id }}/feedback" data-method="PUT">
+      <label for="comment-{{ answer.answer_id }}">What is wrong (optional)</label>
+      <input id="comment-{{ answer.answer_id }}" name="comment" maxlength="1000">
+      <button type="submit">Mark as wrong</button>
+    </form>
+    {% endif %}
+  </article>
+  {% else %}
+  <p>No answers yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

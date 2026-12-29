@@ -16,6 +16,11 @@ variable "log_retention_days" {
   type        = number
   default     = 400
 }
+variable "data_event_bucket_arns" {
+  description = "Buckets whose object reads and writes CloudTrail records (SC-31). Empty records none."
+  type        = list(string)
+  default     = []
+}
 variable "trail_bucket_name" {
   type = string
 }

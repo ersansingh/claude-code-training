@@ -27,3 +27,7 @@ output "github_role_arns" {
 output "workload_role_arns" {
   value = { for k, m in module.workload_identity : k => m.role_arn }
 }
+output "pipeline_apps" {
+  description = "Values for deploy/<app>/<env>/values.yaml (database host, bucket, queue, topic)."
+  value       = module.pipeline_app
+}

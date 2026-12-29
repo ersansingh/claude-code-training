@@ -1,0 +1,19 @@
+version: "2"
+dataset: returns
+source_table: pos.return_line
+target: curated.return_line
+owner: POS owner
+key: [return_id, line_no]
+event_date: event_date
+late_rule: true
+references: {original_sale_id: sales, product_id: product, store_id: store}
+personal_data: [customer_name, customer_email, customer_phone]
+columns:
+  return_id: {type: identifier}
+  line_no: {type: integer}
+  original_sale_id: {type: identifier}
+  store_id: {type: identifier}
+  product_id: {type: identifier}
+  quantity: {type: quantity}
+  refund_amount: {type: amount}
+  event_date: {type: date}

@@ -1,0 +1,77 @@
+# Implements: T-141, SC-28
+# Default deny, then: the ALB to web, DNS, HTTPS (VPC endpoints and the egress firewall decide
+# where), PostgreSQL, and the EKS Pod Identity agent that hands out the IAM credentials.
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ma.name" . }}-default-deny
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ma.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ma.name" . }}-egress
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ma.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .Values.networkPolicy.dnsNamespace }}}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - ports:
+        - {port: 443, protocol: TCP}
+    - to:
+        - ipBlock: {cidr: 169.254.170.23/32}
+      ports:
+        - {port: 80, protocol: TCP}
+    {{- if .Values.networkPolicy.databaseCidrs }}
+    - to:
+        {{- range .Values.networkPolicy.databaseCidrs }}
+        - ipBlock: {cidr: {{ . }}}
+        {{- end }}
+      ports:
+        - {port: 5432, protocol: TCP}
+    {{- end }}
+{{- if .Values.networkPolicy.ingressCidrs }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ma.name" . }}-ingress-web
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "ma.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: web
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        {{- range .Values.networkPolicy.ingressCidrs }}
+        - ipBlock: {cidr: {{ . }}}
+        {{- end }}
+      ports:
+        - {port: {{ .Values.containerPort }}, protocol: TCP}
+{{- end }}
+{{- end }}

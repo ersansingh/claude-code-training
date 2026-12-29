@@ -20,6 +20,9 @@ module "network" {
   enable_egress_firewall = var.enable_egress_firewall
   egress_allowed_domains = var.egress_allowed_domains
   kms_key_arn            = module.kms.key_arn
+  # Both default to what the module did before pipeline apps existed.
+  interface_endpoints     = var.interface_endpoints
+  s3_endpoint_bucket_arns = var.s3_endpoint_bucket_arns
 }
 
 module "eks" {
@@ -41,7 +44,7 @@ module "eks" {
 module "ecr" {
   count                              = var.ecr.mode == "none" ? 0 : 1
   source                             = "../../modules/ecr"
-  repositories                       = keys(var.apps)
+  repositories                       = concat(keys(var.apps), keys(var.pipeline_apps))
   kms_key_arn                        = module.kms.key_arn
   replicate_to_registry_ids          = var.ecr.mode == "owner" ? var.ecr.replicate_to_accounts : []
   allow_replication_from_account_ids = var.ecr.mode == "replica" ? var.ecr.replicate_from : []
@@ -50,7 +53,7 @@ module "ecr" {
 module "github_oidc" {
   source              = "../../modules/github-oidc"
   github_repository   = var.github_repository
-  env                 = var.env
+  env                 = coalesce(var.github_environment, var.env)
   create_provider     = var.create_github_oidc_provider
   ecr_repository_arns = var.ecr.mode == "owner" ? module.ecr[0].repository_arns : []
   state_bucket_arn    = var.state_bucket_arn
@@ -101,6 +104,8 @@ module "observability" {
   alarm_emails       = var.alarm_emails
   log_retention_days = var.log_retention_days
   trail_bucket_name  = "${local.name}-cloudtrail"
+  # Named from the inputs, not the module output, so the trail and the buckets do not form a cycle.
+  data_event_bucket_arns = [for k in keys(var.pipeline_apps) : "arn:aws:s3:::${local.name}-${k}-raw"]
 }
 
 module "app_alarms" {
@@ -112,4 +117,22 @@ module "app_alarms" {
   alarm_topic_arn       = module.observability.alarm_topic_arn
   event                 = each.value.event
   daily_cost_budget_usd = each.value.daily_cost_budget_usd
+}
+
+module "pipeline_app" {
+  for_each              = var.pipeline_apps
+  source                = "../../modules/pipeline-app"
+  name                  = "${local.name}-${each.key}"
+  app                   = each.key
+  env                   = var.env
+  config                = each.value
+  cluster_name          = module.eks.cluster_name
+  kms_key_arn           = module.kms.key_arn
+  vpc_id                = module.network.vpc_id
+  app_subnet_ids        = module.network.app_subnet_ids
+  app_subnet_cidrs      = module.network.app_subnet_cidrs
+  database_subnet_ids   = module.network.database_subnet_ids
+  alarm_topic_arn       = module.observability.alarm_topic_arn
+  application_log_group = module.observability.application_log_group
+  trail_log_group       = module.observability.trail_log_group
 }

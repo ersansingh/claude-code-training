@@ -1,0 +1,102 @@
+# Governed metrics (ADR-02). SQL identifiers come only from this file.
+# kind: sum (default), ratio (first term over second, as percent), single (exactly one row),
+# change (this period minus the period of equal length just before it).
+version: "3"
+metrics:
+  gross_sales:
+    label: Gross sales
+    unit: USD
+    description: Sale line amounts after discounts and before tax, before returns.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: sales, table: curated.sale_line, column: net_amount, sign: 1}
+  refunds:
+    label: Refunds
+    unit: USD
+    description: Refund amounts, counted on the return's event date.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: returns, table: curated.return_line, column: refund_amount, sign: 1}
+  net_sales:
+    label: Net sales
+    unit: USD
+    description: >-
+      Sale line amounts after discounts and before tax, minus refunds counted on the
+      return's event date.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: sales, table: curated.sale_line, column: net_amount, sign: 1}
+      - {dataset: returns, table: curated.return_line, column: refund_amount, sign: -1}
+  units_sold:
+    label: Units sold
+    unit: units
+    description: Quantity on sale lines.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: sales, table: curated.sale_line, column: quantity, sign: 1}
+  units_returned:
+    label: Units returned
+    unit: units
+    description: Quantity on return lines, counted on the return's event date.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: returns, table: curated.return_line, column: quantity, sign: 1}
+  return_rate:
+    label: Return rate
+    unit: percent
+    kind: ratio
+    description: Units returned as a percentage of units sold in the same period.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: returns, table: curated.return_line, column: quantity, sign: 1}
+      - {dataset: sales, table: curated.sale_line, column: quantity, sign: 1}
+  stock_on_hand:
+    label: Stock on hand
+    unit: units
+    description: Current stock by store and product. Takes no dates.
+    dimensions: [store_id, product_id]
+    terms:
+      - {dataset: stock_level, table: curated.stock_level, column: quantity, sign: 1}
+  order_quantity:
+    label: Ordered quantity
+    unit: units
+    description: >-
+      Quantity on order lines, by order date, whether or not the order has since been received
+      or closed. It cannot answer what is still open or outstanding.
+    dimensions: [date, product_id, supplier_id]
+    terms:
+      - {dataset: order_line, table: curated.order_line, column: quantity, sign: 1}
+  supplier_unit_cost:
+    label: Supplier unit cost
+    unit: USD
+    kind: single
+    description: One supplier's current unit cost for one product. Needs both filters.
+    dimensions: [product_id, supplier_id]
+    terms:
+      - {dataset: supplier_offer, table: curated.supplier_offer, column: unit_cost, sign: 1}
+  available_quantity:
+    label: Supplier available quantity
+    unit: units
+    description: Quantity suppliers currently offer.
+    dimensions: [product_id, supplier_id]
+    terms:
+      - {dataset: supplier_offer, table: curated.supplier_offer, column: available_quantity, sign: 1}
+  lead_time_days:
+    label: Lead time
+    unit: days
+    kind: single
+    description: One supplier's current lead time for one product. Needs both filters.
+    dimensions: [product_id, supplier_id]
+    terms:
+      - {dataset: supplier_offer, table: curated.supplier_offer, column: lead_time_days, sign: 1}
+  period_change:
+    label: Change in net sales
+    unit: USD
+    kind: change
+    description: >-
+      Net sales of the period minus net sales of the period of equal length just before it.
+      Needs both dates.
+    dimensions: [date, store_id, product_id]
+    terms:
+      - {dataset: sales, table: curated.sale_line, column: net_amount, sign: 1}
+      - {dataset: returns, table: curated.return_line, column: refund_amount, sign: -1}

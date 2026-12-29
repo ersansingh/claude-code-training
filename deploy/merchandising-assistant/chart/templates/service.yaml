@@ -1,0 +1,14 @@
+# Implements: T-141
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ma.name" . }}
+  labels:
+    {{- include "ma.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "ma.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+  ports:
+    - {name: https, port: 443, targetPort: https, protocol: TCP}

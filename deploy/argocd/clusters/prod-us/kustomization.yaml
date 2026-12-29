@@ -1,0 +1,10 @@
+# Implements: T-139
+# Everything Argo CD manages in the prod-us cluster. The root Application (bootstrap/prod-us.yaml) points here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../projects/workloads-us.yaml
+  - ../../projects/platform.yaml
+  - workloads.yaml
+  - addons.yaml
+  - argocd.yaml
