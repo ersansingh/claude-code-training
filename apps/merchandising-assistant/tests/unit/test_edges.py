@@ -173,7 +173,7 @@ class FakeConnection:
 @pytest.mark.covers("T-104", "SC-23", "SC-24", "NFR-10")
 def test_migration_set_is_ordered_and_covers_schemas_roles_and_audit_rules():
     migrations = load_migrations()
-    assert [m.version for m in migrations] == [1, 2, 3, 4]
+    assert [m.version for m in migrations] == [1, 2, 3, 4, 5]
     schemas, roles = migrations[0].sql, migrations[1].sql
     for schema in ("ops", "staged", "quarantine", "subject", "curated", "lineage", "audit", "web"):
         assert re.search(rf"CREATE SCHEMA( IF NOT EXISTS)? {schema};", schemas)

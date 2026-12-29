@@ -11,12 +11,17 @@ import hashlib
 from datetime import datetime
 
 from merchandising_assistant.domain.models import RawObject
-from merchandising_assistant.domain.records import RawRecord
+from merchandising_assistant.domain.records import ObjectInfo, RawRecord
 from merchandising_assistant.ports import PipelineStore
 
 
 def sha256_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def oversize_id(info: ObjectInfo) -> str:
+    """Stands for the content hash of an object that is never read."""
+    return hashlib.sha256(f"oversize:{info.key}:{info.size}:{info.tag}".encode()).hexdigest()
 
 
 def register(store: PipelineStore, key: str, data: bytes, now: datetime) -> tuple[RawObject, RawRecord]:

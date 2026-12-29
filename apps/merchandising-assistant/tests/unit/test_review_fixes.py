@@ -463,7 +463,7 @@ def test_f13_many_keys_are_looked_up_in_batches():
 def test_f23_feedback_refuses_changes_but_lets_the_cascade_through():
     from merchandising_assistant.adapters.postgres.migrations import load_migrations
 
-    sql = load_migrations()[-1].sql
+    sql = load_migrations()[3].sql
     assert "BEFORE UPDATE OR DELETE ON audit.feedback" in sql and "pg_trigger_depth() > 1" in sql
 
 

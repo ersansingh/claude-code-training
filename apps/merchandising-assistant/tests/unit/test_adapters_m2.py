@@ -159,7 +159,8 @@ def test_job_store_statements(harness):
     store.save_deletion(DeletionRequest("del_1", "hash", "a", NOW))
     assert store.deletion("del_1").requested_by == "a"
     assert store.subject_objects("hash") == ["sha"]
-    store.record_rewrite("raw/pos/sale_line/a.jsonl", "old", "new", "del_1", NOW)
+    store.record_rewrite("raw/pos/sale_line/a.jsonl", "old", "new", "del_1", NOW, "sales")
+    store.complete_rewrite("old", "new", "sales")
     assert store.answers_between(NOW, NOW) == []
     assert store.backlog() == {"sales": 2} and store.gate_failures(NOW) == {"sales:volume": 1}
     assert store.actors(NOW) == {"u": 4} and store.curated_texts(5) == ["Name"]
@@ -237,6 +238,7 @@ def test_s3_links_and_versions():
 
         def put_object(self, **kwargs):
             calls.append(("put", kwargs))
+            return {"ETag": '"after"'}
 
         def delete_object(self, **kwargs):
             calls.append(("delete", kwargs))
@@ -259,6 +261,7 @@ def test_s3_links_and_versions():
     assert calls[0][1]["ExpiresIn"] == 300
     assert calls[0][1]["Params"]["ResponseContentDisposition"] == "attachment"
     assert store.versions("k") == ["2", "1"] and store.read_version("k", "1") == b"old"
-    store.replace("k", b"new")
+    assert store.replace("k", b"new", '"before"') == '"after"'
+    assert calls[-1] == ("put", {"Bucket": "bucket", "Key": "k", "Body": b"new", "IfMatch": '"before"'})
     store.delete_version("k", "1")
     assert calls[-1] == ("delete", {"Bucket": "bucket", "Key": "k", "VersionId": "1"})

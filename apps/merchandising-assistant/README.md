@@ -60,6 +60,13 @@ merchandising-assistant discard approve --load-id <id> --approved-by <engineer>
 
 In a deployed environment these run as Jobs that the `ma-operator` workflow requests by pull request.
 
+A deletion reads every object and version under `raw/`, so it needs no index and no re-indexing of older data. It
+keeps blocked and waiting files blocked and waiting. Uploads may go on: writes are conditional (`If-Match` on S3),
+only versions listed before a write are removed, and the run lists again until nothing has changed. A value that only
+resembles the identifier is left unchanged and named. It succeeds only if nothing in its last listing holds or may
+hold the identifier; otherwise it fails and names the objects for a person (see the
+[runbook](../../deploy/merchandising-assistant/runbooks/deletion-request.md)).
+
 `deletion` and `discard` need `MA_STORE_BACKEND=postgres`, because a request has to outlive the command. Set `MA_DB_USER`
 to the role of the job: `ma_worker`, `ma_retention` or `ma_deletion`.
 
@@ -183,8 +190,11 @@ discovery document (issuer, token endpoint, JWKS) must be in the egress allow-li
 ## Known gaps and open questions
 
 - An oversize object is refused from the listing without being loaded. A supplier's file is streamed once to index
-  its people for deletion; rewriting it in a deletion holds it in memory. S3 and SFTP cannot enforce the limit at
+  its people; a deletion opens objects up to 128 MiB and names larger ones. S3 and SFTP cannot enforce the limit at
   upload.
+- A deletion scans all of `raw/` one object at a time and holds the listing in memory. Neither its run time nor its
+  memory has been measured at three years of files. The subject index is still written, but deletion no longer reads
+  it (the HLSA describes a search by index).
 - Each cycle still lists the whole raw prefix (only the database lookup is incremental). Bounding the listing needs
   a design change: a cursor over key names could skip a late file.
 - `ma_web` can now **read** the review queues (`quarantine.*`, `ops.blocked_load`, `ops.backfill`; migration

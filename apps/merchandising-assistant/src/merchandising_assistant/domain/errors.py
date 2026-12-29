@@ -26,6 +26,12 @@ class IntegrityError(DomainError):
     code = "RAW_INTEGRITY"
 
 
+class ObjectChangedError(IntegrityError):
+    """A conditional write was refused: the object changed after it was read."""
+
+    code = "RAW_CHANGED"
+
+
 class ContractError(DomainError):
     """A file breaks its contract, so nothing from it may be published."""
 

@@ -305,7 +305,6 @@ def build(
         clock,
         subject_key,
         thresholds.max_file_bytes,
-        thresholds.max_file_rows,
     )
     digests: RawStore = (
         S3RawStore(_aws(settings, "s3"), settings.digest_bucket)

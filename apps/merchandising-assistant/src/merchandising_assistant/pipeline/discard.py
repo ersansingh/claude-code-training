@@ -41,10 +41,20 @@ class DiscardService:
             return f"raw/supplier/{dataset.split(':', 1)[1]}"
         return self._contracts[dataset].raw_prefix.rstrip("/")
 
+    def _refuse_interrupted(self, load: BlockedLoad) -> None:
+        """One of the two holds is the live file's, and discarding it would lose its records."""
+        if self._store.interrupted_rewrite(load.dataset, load.raw_object_id):
+            raise StateConflictError(
+                "an interrupted deletion rewrite holds this file twice; run that deletion again first"
+            )
+
     def request(self, load_id: str, reason: str, requested_by: str) -> None:
         if not reason.strip() or not requested_by.strip():
             raise ValueError("a reason and a requester are required")
         now = self._clock.now()
+        with self._store.ledger() as ledger:
+            found = _find(ledger, load_id)
+        self._refuse_interrupted(found)
         with self._store.ledger() as ledger:
             load = _find(ledger, load_id)
             ledger.save_blocked(replace(load, discard_requested_by=requested_by, discard_reason=reason))
@@ -58,6 +68,7 @@ class DiscardService:
             raise StateConflictError("no discard was requested for this load")
         if not approved_by.strip() or approved_by.strip().casefold() == load.discard_requested_by.strip().casefold():
             raise StateConflictError("a second person must approve")
+        self._refuse_interrupted(load)
         # First: repeating the approval after a crash is harmless in this order.
         self._store.mark_processed(self._scope(load.dataset), load.raw_object_id)
         with self._store.ledger() as ledger:

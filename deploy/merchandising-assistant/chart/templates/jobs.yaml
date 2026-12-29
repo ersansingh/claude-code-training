@@ -44,7 +44,7 @@ metadata:
     {{- include "ma.labels" . | nindent 4 }}
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: {{ .Values.jobs.activeDeadlineSeconds }}
+  activeDeadlineSeconds: {{ .Values.jobs.deletionDeadlineSeconds }}
   template:
     metadata:
       labels:

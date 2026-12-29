@@ -15,7 +15,7 @@ The case study (page 16): "Illustrative US retail chain: dozens of store systems
 | 4 | api-spec-generator | done (checker 7/8; redirect-only sign-in routes have no 2xx) | `api/` |
 | 5 | implementation-plan-generator | done (51 tasks, M0-M4) | `plan/` |
 | 6 | ai-engg-implementor | M0-M3 written; OIDC verifier done, tested offline only; nothing proven on PostgreSQL/AWS/Docker (`uv.lock` stale); M4 is people-only | `apps/merchandising-assistant/`, `qe/`, `deploy/merchandising-assistant/local/` |
-| 7 | ai-reviewer | FAIL after 2 fix rounds; extra round on R1 and R2 running | `review/` |
+| 7 | ai-reviewer | R1/R2 review FAIL; second extra round on D1, D2, D5 running | `review/` |
 
 ## Decisions (user, 2026-12-28)
 - Add the ai-data-strategy stage before the HLSA.
@@ -71,3 +71,12 @@ Consequence: `uv.lock` cannot be regenerated here; do not commit until `uv lock`
 
 ## Extra fix round (2026-12-29, approved by the user beyond the two-round limit)
 - User: "yes, fix the two deletion defects and review them". Scope: R1 and R2 only, then a focused review of them.
+- Fix agent: R1 and R2 reported fixed on in-memory and local-folder stores (deletion now searches all raw objects; migration `0005`); PostgreSQL, S3, Parquet and volume unproven. Focused review running.
+- Stale design (stage 2 and 3): HLSA DF-12/C-06 and the security architecture still describe deletion through the subject index.
+
+## Focused R1/R2 review (2026-12-29)
+- FAIL: R1 and R2 partly fixed; reported scenarios fixed, but new High D1 (upload during a deletion run can be lost or overwritten and purged, run reports success). Medium D2-D6, Low D7-D10. Report: `review/merchandising-assistant-review-r1-r2.md`.
+- Do not run deletion on real data. No further round approved.
+
+## Second extra fix round (2026-12-29, approved by the user)
+- User: "fix those three deletion problems and review them". Scope: D1 (upload during a run), D2 (runbook discard advice), D5 (ID matching by digits). D3, D4, D6-D10 stay open.

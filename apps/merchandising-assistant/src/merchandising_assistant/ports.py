@@ -156,6 +156,10 @@ class PipelineStore(Protocol):
 
     def pending_raw(self) -> list[RawRecord]: ...
 
+    def interrupted_rewrite(self, dataset: str, sha256: str) -> bool:
+        """True if this content is one of the two holds of a rewrite that was not completed."""
+        ...
+
     def publish_transaction(self, dataset: str) -> AbstractContextManager[PublishTransaction]:
         """Hold the dataset's writer lock and one transaction. Raises DatasetBusyError."""
         ...
@@ -341,12 +345,23 @@ class RawLinker(Protocol):
 class RawPurger(Protocol):
     """Rewrite and version-delete. Only the deletion job is given one (SC-20)."""
 
-    def get(self, key: str, sha256: str | None = None) -> bytes: ...
+    def stat(self, prefix: str) -> Sequence[ObjectInfo]: ...
 
-    def replace(self, key: str, data: bytes) -> None: ...
+    def head(self, key: str) -> ObjectInfo | None:
+        """The current object of one key, as stat() would list it."""
+        ...
+
+    def history_keys(self, prefix: str) -> list[str]:
+        """Every key that still holds data in any version."""
+        ...
+
+    def replace(self, key: str, data: bytes, if_tag: str) -> str:
+        """Write a new version only if the current object still has ``if_tag``, and return the
+        new tag. Raises ObjectChangedError, having overwritten nothing."""
+        ...
 
     def versions(self, key: str) -> list[str]:
-        """Version IDs, newest first."""
+        """Version IDs holding data, newest first. An ID keeps naming the same content."""
         ...
 
     def read_version(self, key: str, version: str) -> bytes: ...
@@ -368,12 +383,29 @@ class DeletionStore(Protocol):
 
     def deletion(self, request_id: str) -> DeletionRequest | None: ...
 
-    def subject_objects(self, subject_hash: str) -> list[str]: ...
+    def register_raw(self, key: str, sha256: str, now: datetime) -> RawRecord: ...
 
-    def raw_location(self, sha256: str) -> tuple[str, str] | None: ...
+    def seen(self, keys: Collection[str]) -> dict[str, SeenObject]: ...
 
-    def record_rewrite(self, key: str, old_sha256: str, new_sha256: str, request_id: str, now: datetime) -> None:
-        """Keep both hashes, and mark the new content as already processed."""
+    def mark_seen(self, key: str, tag: str, sha256: str) -> None: ...
+
+    def rewrite_collides(self, key: str, old_sha256: str, new_sha256: str) -> bool:
+        """True if another object's content already has this hash in the key's feed."""
+        ...
+
+    def record_rewrite(
+        self, key: str, old_sha256: str, new_sha256: str, request_id: str, now: datetime, dataset: str | None
+    ) -> None:
+        """Before the write: keep both hashes, give the new content the old one's state and place
+        in the order, and hold it wherever the old content is held."""
+        ...
+
+    def complete_rewrite(self, old_sha256: str, new_sha256: str, dataset: str | None) -> None:
+        """After the write: move the blocked loads to the new content, keeping their IDs."""
+        ...
+
+    def unfinished_rewrites(self, key: str, dataset: str) -> list[tuple[str, str]]:
+        """(old, new) hashes of this key's rewrites that still hold both."""
         ...
 
 

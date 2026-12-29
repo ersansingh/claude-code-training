@@ -18,7 +18,7 @@ from merchandising_assistant.adapters.postgres.records import (
 )
 from merchandising_assistant.adapters.postgres.stores import PostgresStore
 from merchandising_assistant.domain.models import ProvenanceRecord
-from merchandising_assistant.domain.records import WorkKind, WorkRequest, scope_of
+from merchandising_assistant.domain.records import WorkKind, WorkRequest, load_id_of, scope_of
 from merchandising_assistant.ports import DeletionRequest
 
 # Statement per retention class, in an order that respects foreign keys (feedback cascades).
@@ -86,6 +86,9 @@ class PostgresJobStore(PostgresStore):
             row = cur.fetchone()
         return (str(row[0]), str(row[1])) if row else None
 
+    def unfinished_rewrites(self, key: str, dataset: str) -> list[tuple[str, str]]:
+        return sorted({(old, new) for k, old, new in self._interrupted(dataset) if k == key})
+
     def save_deletion(self, request: DeletionRequest) -> None:
         with self._open() as cur:
             cur.execute(
@@ -116,18 +119,65 @@ class PostgresJobStore(PostgresStore):
             cur.execute("SELECT raw_object_id FROM subject.subject_index WHERE subject_hash = %s", (subject_hash,))
             return sorted(str(row[0]) for row in cur.fetchall())
 
-    def record_rewrite(self, key: str, old_sha256: str, new_sha256: str, request_id: str, now: datetime) -> None:
+    def rewrite_collides(self, key: str, old_sha256: str, new_sha256: str) -> bool:
+        with self._open() as cur:
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM ops.raw_object WHERE scope = %s AND sha256 = %s) "
+                "AND NOT EXISTS (SELECT 1 FROM ops.raw_rewrite WHERE old_sha256 = %s AND new_sha256 = %s)",
+                (scope_of(key), new_sha256, old_sha256, new_sha256),
+            )
+            return bool(cur.fetchone()[0])
+
+    def record_rewrite(
+        self, key: str, old_sha256: str, new_sha256: str, request_id: str, now: datetime, dataset: str | None
+    ) -> None:
+        scope = scope_of(key)
         with self._open() as cur:
             cur.execute(
                 "INSERT INTO ops.raw_rewrite (object_key, old_sha256, new_sha256, request_id, rewritten_at) "
                 "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (object_key, old_sha256) DO NOTHING",
                 (key, old_sha256, new_sha256, request_id, now),
             )
-            # Registered as processed, so the worker does not publish the rewritten object again.
+            # The new content keeps the old one's state and place in the order.
             cur.execute(
-                "INSERT INTO ops.raw_object (scope, sha256, object_key, registered_at, processed) "
-                "VALUES (%s, %s, %s, %s, true) ON CONFLICT (scope, sha256) DO NOTHING",
-                (scope_of(key), new_sha256, key, now),
+                "INSERT INTO ops.raw_object (scope, sha256, object_key, sequence, registered_at, processed) "
+                "OVERRIDING SYSTEM VALUE "
+                "SELECT scope, %s::text, %s::text, sequence, registered_at, processed FROM ops.raw_object "
+                "WHERE scope = %s AND sha256 = %s ON CONFLICT (scope, sha256) DO NOTHING",
+                (new_sha256, key, scope, old_sha256),
+            )
+            # Only if the old content had no record: not processed, so it is never skipped.
+            cur.execute(
+                "INSERT INTO ops.raw_object (scope, sha256, object_key, registered_at) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (scope, sha256) DO NOTHING",
+                (scope, new_sha256, key, now),
+            )
+            if dataset:  # a second hold on the new content, until the rewrite is complete
+                copy_id = load_id_of(dataset, new_sha256)
+                cur.execute(
+                    "INSERT INTO ops.blocked_load (load_id, dataset, status, body) "
+                    "SELECT %s::text, dataset, status, "
+                    "body || jsonb_build_object('load_id', %s::text, 'raw_object_id', %s::text) "
+                    "FROM ops.blocked_load WHERE dataset = %s AND body->>'raw_object_id' = %s "
+                    "AND status IN ('blocked', 'replay_pending') ON CONFLICT (load_id) DO NOTHING",
+                    (copy_id, copy_id, new_sha256, dataset, old_sha256),
+                )
+
+    def complete_rewrite(self, old_sha256: str, new_sha256: str, dataset: str | None) -> None:
+        if dataset is None:
+            return
+        copy_id = load_id_of(dataset, new_sha256)
+        with self._open() as cur:
+            cur.execute(
+                "UPDATE ops.blocked_load SET body = jsonb_set(body, '{raw_object_id}', to_jsonb(%s::text)) "
+                "WHERE dataset = %s AND body->>'raw_object_id' = %s",
+                (new_sha256, dataset, old_sha256),
+            )
+            # The second hold goes only once the original holds the new content.
+            cur.execute(
+                "DELETE FROM ops.blocked_load WHERE load_id = %s AND EXISTS (SELECT 1 FROM ops.blocked_load o "
+                "WHERE o.load_id <> %s AND o.dataset = %s AND o.body->>'raw_object_id' = %s)",
+                (copy_id, copy_id, dataset, new_sha256),
             )
 
     def purge(self, cutoffs: Mapping[str, datetime]) -> dict[str, int]:

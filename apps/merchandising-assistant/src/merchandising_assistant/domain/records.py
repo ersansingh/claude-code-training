@@ -7,6 +7,7 @@ Implements: T-115, T-120, T-122, T-128, T-129, T-130, FR-DQ-03, SC-02, SC-26, SC
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,6 +20,11 @@ def scope_of(key: str) -> str:
     """The feed a raw key belongs to (``raw/<source>/<table>`` or ``raw/supplier/<id>``).
     Identical bytes from two suppliers are two deliveries."""
     return "/".join(key.split("/")[:3])
+
+
+def load_id_of(dataset: str, sha256: str) -> str:
+    """The ID of a blocked load when it is first recorded."""
+    return hashlib.sha256(f"{dataset}:{sha256}".encode()).hexdigest()[:32]
 
 
 @dataclass(frozen=True)
@@ -38,6 +44,7 @@ class SeenObject:
     tag: str
     sha256: str
     processed: bool
+    arrived: datetime | None = None  # first registration, if this key was the one registered
 
 
 @dataclass(frozen=True)

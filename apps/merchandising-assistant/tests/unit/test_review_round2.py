@@ -273,7 +273,8 @@ def test_f13_reconciliation_reads_one_day_at_a_time_and_review_skips_settled_ite
 
     monkeypatch.setattr(harness.store, "ledger", ledger)
     body = {(END - timedelta(days=n)).isoformat(): {"row_count": 0, "totals": {}} for n in range(8)}
-    harness.raw.replace("raw/pos/sale_line/totals/2026-12-27.json", json.dumps({"days": body}).encode())
+    totals = "raw/pos/sale_line/totals/2026-12-27.json"
+    harness.raw.replace(totals, json.dumps({"days": body}).encode(), harness.raw.head(totals).tag)
     harness.backfill.reconcile("sales", END)
     assert len(spans) == 8 and all(first == last for _, first, last in spans)
     harness.worker._applier.apply()

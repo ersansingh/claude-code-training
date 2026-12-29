@@ -37,6 +37,7 @@ from merchandising_assistant.domain.records import (
     RawRecord,
     ReviewAction,
     SeenObject,
+    load_id_of,
     scope_of,
 )
 from merchandising_assistant.domain.tables import TABLES
@@ -66,6 +67,14 @@ _KEY_TYPES = {"line_no": "integer", "event_date": "date"}
 # Fact tables whose covered dates and stores are stored at publication.
 _COVERED = ("curated.sale_line", "curated.return_line", "curated.order_line")
 _BATCH = 1000
+# Rewrites that still hold both contents: the write or its completion did not finish.
+_INTERRUPTED = (
+    "SELECT w.object_key, w.old_sha256, w.new_sha256, n.load_id FROM ops.raw_rewrite w "
+    "JOIN ops.blocked_load o ON o.body->>'raw_object_id' = w.old_sha256 "
+    "JOIN ops.blocked_load n ON n.dataset = o.dataset AND n.body->>'raw_object_id' = w.new_sha256 "
+    "WHERE o.dataset = %s AND o.status IN ('blocked', 'replay_pending') "
+    "AND n.status IN ('blocked', 'replay_pending')"
+)
 
 
 def _keys_match(table: str) -> tuple[str, str]:
@@ -411,13 +420,14 @@ class PostgresStore:
             return {}
         with self._open() as cur:
             cur.execute(
-                "SELECT s.object_key, s.version_tag, s.sha256, r.processed FROM ops.raw_seen s "
+                "SELECT s.object_key, s.version_tag, s.sha256, r.processed, "
+                "CASE WHEN r.object_key = s.object_key THEN r.registered_at END FROM ops.raw_seen s "
                 "JOIN ops.raw_object r ON r.scope = s.scope AND r.sha256 = s.sha256 "
                 "WHERE s.object_key = ANY(%s)",
                 (list(keys),),
             )
             rows = cur.fetchall()
-        return {str(r[0]): SeenObject(str(r[1]), str(r[2]), bool(r[3])) for r in rows}
+        return {str(r[0]): SeenObject(str(r[1]), str(r[2]), bool(r[3]), r[4]) for r in rows}
 
     def mark_seen(self, key: str, tag: str, sha256: str) -> None:
         self._execute(
@@ -429,10 +439,22 @@ class PostgresStore:
     def mark_processed(self, scope: str, sha256: str) -> None:
         self._execute("UPDATE ops.raw_object SET processed = true WHERE scope = %s AND sha256 = %s", (scope, sha256))
 
+    def _interrupted(self, dataset: str) -> list[tuple[str, str, str]]:
+        """(key, old, new), where the second hold is the one the rewrite made."""
+        with self._open() as cur:
+            cur.execute(_INTERRUPTED, (dataset,))
+            rows = cur.fetchall()
+        return [(str(k), str(old), str(new)) for k, old, new, load in rows if load == load_id_of(dataset, str(new))]
+
+    def interrupted_rewrite(self, dataset: str, sha256: str) -> bool:
+        return any(sha256 in (old, new) for _, old, new in self._interrupted(dataset))
+
     def pending_raw(self) -> list[RawRecord]:
         with self._conn.transaction(), self._conn.cursor() as cur:
             cur.execute(
-                "SELECT sha256, object_key, sequence, registered_at, processed FROM ops.raw_object WHERE NOT processed"
+                "SELECT sha256, object_key, sequence, registered_at, processed FROM ops.raw_object o "
+                "WHERE NOT processed AND NOT EXISTS (SELECT 1 FROM ops.raw_rewrite w "
+                "WHERE w.old_sha256 = o.sha256 AND w.object_key = o.object_key)"
             )
             rows = cur.fetchall()
         return [RawRecord(str(r[0]), str(r[1]), int(r[2]), r[3], bool(r[4])) for r in rows]

@@ -13,10 +13,12 @@ import hashlib
 from collections.abc import Iterator
 from typing import Any
 
-from merchandising_assistant.domain.errors import IntegrityError
+from merchandising_assistant.domain.errors import IntegrityError, ObjectChangedError
 from merchandising_assistant.domain.records import ObjectInfo
 
 _CHUNK = 1024 * 1024
+# What S3 answers when an If-Match write finds another object, none, or a write in progress.
+_REFUSED = ("PreconditionFailed", "ConditionalRequestConflict", "NoSuchKey")
 
 
 class S3RawStore:
@@ -70,21 +72,37 @@ class S3RawStore:
         )
         return url
 
-    def replace(self, key: str, data: bytes) -> None:
-        self._client.put_object(Bucket=self._bucket, Key=key, Body=data)
+    def head(self, key: str) -> ObjectInfo | None:
+        # From a listing, so that it compares exactly with what stat() says.
+        return next((i for i in self.stat(key) if i.key == key), None)
 
-    def versions(self, key: str) -> builtins.list[str]:
-        found: builtins.list[tuple[bool, str]] = []
-        args: dict[str, Any] = {"Bucket": self._bucket, "Prefix": key}
+    def replace(self, key: str, data: bytes, if_tag: str) -> str:
+        try:
+            reply = self._client.put_object(Bucket=self._bucket, Key=key, Body=data, IfMatch=if_tag)
+        except Exception as exc:  # botocore's ClientError, matched by shape so boto3 stays optional
+            if getattr(exc, "response", {}).get("Error", {}).get("Code") in _REFUSED:
+                raise ObjectChangedError("the raw object changed before it could be rewritten") from None
+            raise
+        return str(reply["ETag"])
+
+    def _data_versions(self, prefix: str) -> Iterator[dict[str, Any]]:
+        """Delete markers hold no data, so only versions are listed."""
+        args: dict[str, Any] = {"Bucket": self._bucket, "Prefix": prefix}
         while True:
             page = self._client.list_object_versions(**args)
-            for entry in (*page.get("Versions", []), *page.get("DeleteMarkers", [])):
-                if entry["Key"] == key:
-                    found.append((entry["IsLatest"], entry["VersionId"]))
+            yield from page.get("Versions", [])
             if not page.get("IsTruncated"):
-                return [v for _, v in sorted(found, key=lambda f: not f[0])]
+                return
             args["KeyMarker"] = page["NextKeyMarker"]
             args["VersionIdMarker"] = page["NextVersionIdMarker"]
+
+    def history_keys(self, prefix: str) -> builtins.list[str]:
+        """Every key that still holds data, including one hidden behind a delete marker."""
+        return sorted({entry["Key"] for entry in self._data_versions(prefix)})
+
+    def versions(self, key: str) -> builtins.list[str]:
+        found = [(e["IsLatest"], e["VersionId"]) for e in self._data_versions(key) if e["Key"] == key]
+        return [v for _, v in sorted(found, key=lambda f: not f[0])]
 
     def read_version(self, key: str, version: str) -> bytes:
         data: bytes = self._client.get_object(Bucket=self._bucket, Key=key, VersionId=version)["Body"].read()

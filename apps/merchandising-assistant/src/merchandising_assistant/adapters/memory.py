@@ -18,7 +18,12 @@ from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from decimal import Decimal
 
-from merchandising_assistant.domain.errors import DatasetBusyError, IntegrityError, StateConflictError
+from merchandising_assistant.domain.errors import (
+    DatasetBusyError,
+    IntegrityError,
+    ObjectChangedError,
+    StateConflictError,
+)
 from merchandising_assistant.domain.models import (
     Coverage,
     CuratedRow,
@@ -46,9 +51,12 @@ from merchandising_assistant.domain.records import (
     Session,
     WorkKind,
     WorkRequest,
+    load_id_of,
     scope_of,
 )
 from merchandising_assistant.ports import DeletionRequest, QueueMessage
+
+_HOLDING = ("blocked", "replay_pending")
 
 
 def _due(item: QuarantineItem) -> bool:
@@ -97,9 +105,21 @@ class MemoryRawStore:
         return sorted(k for k in self._objects if k.startswith(prefix))
 
     # RawPurger and RawLinker, for the deletion job and the broker stand-in.
-    def replace(self, key: str, data: bytes) -> None:
-        self._history.setdefault(key, []).append(self._objects[key])
+    def head(self, key: str) -> ObjectInfo | None:
+        return next((i for i in self.stat(key) if i.key == key), None)
+
+    def replace(self, key: str, data: bytes, if_tag: str) -> str:
+        current = self._objects.get(key)
+        if current is None or hashlib.sha256(current).hexdigest() != if_tag:
+            raise ObjectChangedError("the raw object changed before it could be rewritten")
+        self._history.setdefault(key, []).append(current)
         self._objects[key] = data
+        if self._now:  # as on S3, where a new version has its own time
+            self.modified[key] = self._now()
+        return hashlib.sha256(data).hexdigest()
+
+    def history_keys(self, prefix: str) -> builtins.list[str]:
+        return self.list(prefix)
 
     def versions(self, key: str) -> builtins.list[str]:
         if key not in self._objects:
@@ -307,7 +327,8 @@ class MemoryStore:
                 if key in self._seen:
                     tag, sha256 = self._seen[key]
                     record = self._state.raw.get((scope_of(key), sha256))
-                    found[key] = SeenObject(tag, sha256, record is not None and record.processed)
+                    arrived = record.registered_at if record and record.key == key else None
+                    found[key] = SeenObject(tag, sha256, record is not None and record.processed, arrived)
             return found
 
     def mark_seen(self, key: str, tag: str, sha256: str) -> None:
@@ -319,7 +340,8 @@ class MemoryStore:
                 self._state.raw[(scope, sha256)] = replace(record, processed=True)
 
     def pending_raw(self) -> list[RawRecord]:
-        return [r for r in self._state.raw.values() if not r.processed]
+        rewritten = {(key, old) for key, old, _, _ in self.rewrites}
+        return [r for r in self._state.raw.values() if not r.processed and (r.key, r.sha256) not in rewritten]
 
     @contextmanager
     def publish_transaction(self, dataset: str) -> Iterator[_MemoryTransaction]:
@@ -541,7 +563,27 @@ class MemoryStore:
         keys = sorted(r.key for r in self._state.raw.values() if r.sha256 == current)
         return (keys[0], current) if keys else None
 
+    def _interrupted(self, dataset: str) -> Iterator[tuple[str, str, str]]:
+        """(key, old, new) of rewrites whose two holds are both still in force."""
+        held = {
+            (x.load_id, x.raw_object_id)
+            for x in self._state.blocked.values()
+            if x.dataset == dataset and x.status in _HOLDING
+        }
+        originals = {sha for _, sha in held}
+        for key, old, new, _ in self.rewrites:
+            if old in originals and (load_id_of(dataset, new), new) in held:
+                yield key, old, new
+
+    def interrupted_rewrite(self, dataset: str, sha256: str) -> bool:
+        with self._mutex:
+            return any(sha256 in (old, new) for _, old, new in self._interrupted(dataset))
+
     # DeletionStore
+    def unfinished_rewrites(self, key: str, dataset: str) -> list[tuple[str, str]]:
+        with self._mutex:
+            return sorted({(old, new) for k, old, new in self._interrupted(dataset) if k == key})
+
     def save_deletion(self, request: DeletionRequest) -> None:
         self.deletions[request.request_id] = request
 
@@ -551,11 +593,40 @@ class MemoryStore:
     def subject_objects(self, subject_hash: str) -> list[str]:
         return sorted(sha for h, sha in self._state.subjects if h == subject_hash)
 
-    def record_rewrite(self, key: str, old_sha256: str, new_sha256: str, request_id: str, now: datetime) -> None:
+    def rewrite_collides(self, key: str, old_sha256: str, new_sha256: str) -> bool:
+        with self._mutex:
+            taken = (scope_of(key), new_sha256) in self._state.raw
+            return taken and not any((old, new) == (old_sha256, new_sha256) for _, old, new, _ in self.rewrites)
+
+    def record_rewrite(
+        self, key: str, old_sha256: str, new_sha256: str, request_id: str, now: datetime, dataset: str | None
+    ) -> None:
         with self._mutex:
             self.rewrites.append((key, old_sha256, new_sha256, request_id))
-            identity = (scope_of(key), new_sha256)
-            self._state.raw[identity] = RawRecord(new_sha256, key, len(self._state.raw) + 1, now, True)
+            scope = scope_of(key)
+            old = self._state.raw.get((scope, old_sha256))
+            # The new content keeps the old one's state and place in the order, never "processed" by default.
+            record = replace(old, sha256=new_sha256, key=key) if old else None
+            self._state.raw.setdefault(
+                (scope, new_sha256), record or RawRecord(new_sha256, key, len(self._state.raw) + 1, now)
+            )
+            if dataset:  # a second hold on the new content, until the rewrite is complete
+                for load in list(self._state.blocked.values()):
+                    if (load.dataset, load.raw_object_id) == (dataset, old_sha256) and load.status in _HOLDING:
+                        copy_id = load_id_of(dataset, new_sha256)
+                        self._state.blocked.setdefault(
+                            copy_id, replace(load, load_id=copy_id, raw_object_id=new_sha256)
+                        )
+
+    def complete_rewrite(self, old_sha256: str, new_sha256: str, dataset: str | None) -> None:
+        with self._mutex:
+            if dataset is None:
+                return
+            moved = [x for x in self._state.blocked.values() if (x.dataset, x.raw_object_id) == (dataset, old_sha256)]
+            for load in moved:
+                self._state.blocked[load.load_id] = replace(load, raw_object_id=new_sha256)
+            if moved:
+                self._state.blocked.pop(load_id_of(dataset, new_sha256), None)
 
     # MaintenanceStore
     def purge(self, cutoffs: Mapping[str, datetime]) -> dict[str, int]:

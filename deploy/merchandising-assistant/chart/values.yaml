@@ -57,6 +57,8 @@ jobs:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {memory: 1Gi}
   activeDeadlineSeconds: 7200
+  # A deletion reads every raw object and version, so it is given far longer (runbooks/deletion-request.md).
+  deletionDeadlineSeconds: 172800
   schedules:
     digest: "30 6 * * *"
     reconcile: "0 8 * * *"

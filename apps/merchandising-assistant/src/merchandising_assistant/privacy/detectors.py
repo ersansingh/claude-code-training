@@ -48,6 +48,11 @@ def replace_findings(text: str) -> tuple[str, int]:
     return text, emails + cards + phones
 
 
+def identifiers_in(text: str) -> list[str]:
+    """The email addresses and phone numbers in a text. The values are for comparing only."""
+    return [m[0] for m in _EMAIL.finditer(text)] + [m[0] for m in _PHONE.finditer(_EMAIL.sub(" ", text))]
+
+
 def detect(text: str) -> list[str]:
     """The kinds of personal data found, one entry per hit."""
     found = ["email" for _ in _EMAIL.finditer(text)]

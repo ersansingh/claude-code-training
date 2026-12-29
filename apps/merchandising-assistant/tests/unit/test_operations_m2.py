@@ -14,6 +14,7 @@ from merchandising_assistant.domain.errors import (
     ConfigError,
     IntegrityError,
     NotFoundError,
+    ObjectChangedError,
     StateConflictError,
 )
 from merchandising_assistant.domain.records import WorkRequest
@@ -72,13 +73,16 @@ def test_an_approved_deletion_leaves_no_version_holding_the_person(stack):
 def test_local_versions_and_supplier_files_can_be_rewritten(tmp_path):
     raw = LocalRawStore(tmp_path / "objects")
     raw.put("raw/a.csv", b"one")
-    raw.replace("raw/a.csv", b"two")
-    assert raw.list("raw/") == ["raw/a.csv"] and raw.versions("raw/a.csv") == ["current", "0"]
-    assert raw.read_version("raw/a.csv", "0") == b"one" and raw.read_version("raw/a.csv", "current") == b"two"
+    raw.replace("raw/a.csv", b"two", raw.head("raw/a.csv").tag)
+    assert raw.list("raw/") == ["raw/a.csv"] and raw.versions("raw/a.csv") == ["1", "0"]
+    assert raw.read_version("raw/a.csv", "0") == b"one" and raw.read_version("raw/a.csv", "1") == b"two"
     with pytest.raises(IntegrityError):
-        raw.delete_version("raw/a.csv", "current")
+        raw.delete_version("raw/a.csv", "1")
+    with pytest.raises(ObjectChangedError):
+        raw.replace("raw/a.csv", b"three", "stale")
+    assert raw.get("raw/a.csv") == b"two" and raw.versions("raw/a.csv") == ["1", "0"]
     raw.delete_version("raw/a.csv", "0")
-    assert raw.versions("raw/a.csv") == ["current"] and raw.versions("raw/none") == []
+    assert raw.versions("raw/a.csv") == ["1"] and raw.versions("raw/none") == []
     assert raw.link("raw/a.csv", 300).endswith("?expires=300")
 
 

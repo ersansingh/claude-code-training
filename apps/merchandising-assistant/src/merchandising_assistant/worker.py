@@ -17,14 +17,13 @@ FR-DQ-05, FR-DQ-06, NFR-01, NFR-02, NFR-13, SC-08, T-131, T-141
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import threading
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 
 from common_logging import log_event
@@ -44,11 +43,12 @@ from merchandising_assistant.domain.records import (
     ObjectInfo,
     RawRecord,
     SeenObject,
+    load_id_of,
 )
 from merchandising_assistant.ingestion.cdc_reader import change_order, read_change_file, watermark_of
 from merchandising_assistant.ingestion.contracts import Contract, in_dependency_order
 from merchandising_assistant.ingestion.intake import accepted, parse_event
-from merchandising_assistant.ingestion.registry import register
+from merchandising_assistant.ingestion.registry import oversize_id, register
 from merchandising_assistant.ingestion.supplier import (
     check_size,
     parse_supplier_file,
@@ -90,11 +90,6 @@ def _infrastructure(error: Exception) -> bool:
 def _bad_data(error: Exception) -> bool:
     """A value the database refuses: wrong for good, unlike a fault of the connection."""
     return any(c.__name__ == "DataError" and c.__module__.startswith("psycopg") for c in type(error).__mro__)
-
-
-def oversize_id(info: ObjectInfo) -> str:
-    """Stands for the content hash of an object that is never read."""
-    return hashlib.sha256(f"oversize:{info.key}:{info.size}:{info.tag}".encode()).hexdigest()
 
 
 Parse = Callable[[bytes, RawObject, RawRecord], StagedBatch]
@@ -206,7 +201,7 @@ class Worker:
         if self._forever and due and not summary.unhealthy:
             self._beat()
 
-    def _known(self, listed: list[ObjectInfo]) -> dict[str, SeenObject]:
+    def _known(self, listed: Sequence[ObjectInfo]) -> dict[str, SeenObject]:
         """What has been read of the listed objects. The listing is never cut short, so no late
         file can be skipped; only the database lookup is."""
         found = {i.key: entry for i in listed if (entry := self._loaded.get(i.key)) and entry.tag == i.tag}
@@ -286,11 +281,16 @@ class Worker:
                 ledger.save_subjects(hashes, obj.sha256)
 
     def _run_supplier_files(self, summary: RunSummary) -> None:
-        listed = sorted(
-            self._raw.stat("raw/supplier/"),
-            key=lambda i: (i.modified, i.key),
-        )
-        known = self._known(listed)
+        found = self._raw.stat("raw/supplier/")
+        known = self._known(found)
+
+        def arrival(info: ObjectInfo) -> tuple[datetime, str]:
+            # A deletion rewrite gives an object a new time; its place in the order is its first.
+            entry = known.get(info.key)
+            first = entry.arrived if entry else None
+            return (first or info.modified or datetime.max.replace(tzinfo=UTC)), info.key
+
+        listed = sorted(found, key=arrival)
         by_supplier: dict[str, list[ObjectInfo]] = {}
         for info in listed:
             if (supplier := supplier_of(info.key)) is not None:
@@ -484,7 +484,12 @@ class Worker:
         previous: BlockedLoad | None,
     ) -> None:
         check, count = error.check, error.count
-        load_id = hashlib.sha256(f"{dataset}:{obj.sha256}".encode()).hexdigest()[:32]
+        # A load that a deletion rewrite moved to new content keeps its ID.
+        load_id = previous.load_id if previous else load_id_of(dataset, obj.sha256)
+        with self._store.ledger() as ledger:
+            if previous is None and any(x.load_id == load_id for x in ledger.blocked_loads()):
+                # The same content arrived again after a rewrite moved its load: that hold stays.
+                load_id = load_id_of(dataset, f"{obj.sha256}:{run_id}")
         load = BlockedLoad(
             load_id,
             dataset,

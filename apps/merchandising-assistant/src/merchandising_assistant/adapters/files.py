@@ -14,7 +14,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from merchandising_assistant.domain.errors import IntegrityError
+from merchandising_assistant.domain.errors import IntegrityError, ObjectChangedError
 from merchandising_assistant.domain.models import ProvenanceRecord
 from merchandising_assistant.domain.records import ObjectInfo
 
@@ -62,14 +62,22 @@ class LocalRawStore:
         return sorted(k for k in keys if k.startswith(prefix))
 
     def stat(self, prefix: str) -> builtins.list[ObjectInfo]:
-        found = []
-        for key in self.list(prefix):
-            status = self._path(key).stat()
-            modified = datetime.fromtimestamp(status.st_mtime, UTC)
-            found.append(ObjectInfo(key, status.st_size, f"{status.st_mtime_ns}-{status.st_size}", modified))
-        return found
+        return [info for key in self.list(prefix) if (info := self.head(key))]
 
-    # RawLinker and RawPurger. Earlier versions live beside the store, never inside it.
+    def head(self, key: str) -> ObjectInfo | None:
+        path = self._path(key)
+        if not path.is_file():
+            return None
+        status = path.stat()
+        modified = datetime.fromtimestamp(status.st_mtime, UTC)
+        return ObjectInfo(key, status.st_size, self._tag(status), modified)
+
+    @staticmethod
+    def _tag(status: os.stat_result) -> str:
+        return f"{status.st_mtime_ns}-{status.st_size}"
+
+    # RawLinker and RawPurger. Earlier versions live beside the store, never inside it. A version
+    # keeps its number for good: the current one has the number it will be kept under.
     def link(self, key: str, expires_seconds: int) -> str:
         digest = hashlib.sha256(self.get(key)).hexdigest()
         return f"https://raw.stub.invalid/{digest}?expires={expires_seconds}"
@@ -78,29 +86,64 @@ class LocalRawStore:
         self._path(key)  # validates the key
         return self._root.parent / f"{self._root.name}-versions" / hashlib.sha256(key.encode()).hexdigest()
 
-    def replace(self, key: str, data: bytes) -> None:
+    def _current_version(self, key: str) -> str:
         folder = self._older(key)
+        used = [int(p.name.partition(".")[0]) for p in folder.iterdir()] if folder.is_dir() else []
+        return str(max(used, default=-1) + 1)
+
+    def replace(self, key: str, data: bytes, if_tag: str) -> str:
+        """Takes the current file away first and puts the new one only where there is none, so a
+        file written by someone else in between is never overwritten."""
+        path, folder = self._path(key), self._older(key)
         folder.mkdir(parents=True, exist_ok=True)
-        kept = [int(p.name) for p in folder.iterdir()]
-        (folder / str(max(kept, default=-1) + 1)).write_bytes(self.get(key))
+        changed = ObjectChangedError("the raw object changed before it could be rewritten")
         temporary = folder.parent / f"{folder.name}.tmp"
         temporary.write_bytes(data)
-        os.replace(temporary, self._path(key))
+        claimed = folder / self._current_version(key)
+        try:
+            try:
+                os.rename(path, claimed)
+            except FileNotFoundError:
+                raise changed from None
+            if self._tag(claimed.stat()) != if_tag:
+                try:
+                    os.link(claimed, path)
+                    claimed.unlink()
+                except FileExistsError:
+                    pass  # something newer arrived; what was taken stays as an earlier version
+                raise changed
+            tag = self._tag(temporary.stat())
+            try:
+                os.link(temporary, path)
+            except FileExistsError:
+                raise changed from None
+            return tag
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def history_keys(self, prefix: str) -> builtins.list[str]:
+        """This store never removes an object, so every key with a version is listed."""
+        return self.list(prefix)
 
     def versions(self, key: str) -> builtins.list[str]:
         if not self._path(key).is_file():
             return []
         folder = self._older(key)
-        kept = sorted((int(p.name) for p in folder.iterdir()), reverse=True) if folder.is_dir() else []
-        return ["current", *(str(n) for n in kept)]
+        kept = (
+            sorted((int(p.name) for p in folder.iterdir() if p.name.isdigit()), reverse=True) if folder.is_dir() else []
+        )
+        return [self._current_version(key), *(str(n) for n in kept)]
 
     def read_version(self, key: str, version: str) -> bytes:
-        return self.get(key) if version == "current" else (self._older(key) / str(int(version))).read_bytes()
+        if version == self._current_version(key):
+            return self.get(key)
+        return (self._older(key) / str(int(version))).read_bytes()
 
     def delete_version(self, key: str, version: str) -> None:
-        if version == "current":
+        if version == self._current_version(key):
             raise IntegrityError("the current version cannot be deleted")
         (self._older(key) / str(int(version))).unlink()
+        (self._older(key) / f"{int(version)}.deleted").touch()  # so the number is not used again
 
 
 class FileProvenanceStore:
