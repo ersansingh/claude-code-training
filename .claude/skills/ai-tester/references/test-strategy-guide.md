@@ -48,6 +48,20 @@ Use the system's real interfaces as built (the code wins over the plan when name
 - **AWS → LocalStack**, pinned tag, only the services needed (`SERVICES=s3`); create buckets with `container.exec("awslocal s3 mb s3://name")`. AWS SDKs honour `AWS_ENDPOINT_URL` natively.
 - **Port contract tests**: one parametrized suite per port, run against every adapter (`local` now, `s3` gated on its task). This is how adapters stay interchangeable.
 - Pin every image tag in a `*_IMAGE` constant; never `latest`.
+- **Reliability cases for AI services.** Assert on the request journal or the stored rows, not only the final status:
+
+  | Behaviour | Stub or action | Assert |
+  |-----------|----------------|--------|
+  | Transient failure | 429 with `retry-after`, 529 or a timeout, then success | Succeeds; call count = failures + 1; the wait honours `retry-after` |
+  | Permanent failure | 400 or 401 | Exactly one call; mapped to the documented error |
+  | Retries exhausted | Always 529 | Calls = `max_retries` + 1; documented fallback or error; total time inside the limit |
+  | Slow upstream | Delay longer than the timeout | Fails at the timeout, not at the stub's delay |
+  | Double submit | Same `Idempotency-Key` twice, and twice in parallel | One record or job, same response |
+  | Key reused | Same key, different body | Rejected; nothing created |
+  | Redelivered job | Deliver the same message twice | One side effect |
+  | Poison job | Worker always fails | Job `failed`, message in the DLQ, worker still consuming |
+  | Unusable output | Invalid schema, `stop_reason: max_tokens`, refusal | Handled as specified; never returned as a valid result |
+
 - Session-scoped container fixtures (start once), function-scoped reset (`/__admin/reset`).
 - Mark Docker tests `docker`. `require_docker()` skips locally, fails in CI.
 
@@ -65,6 +79,8 @@ Use the system's real interfaces as built (the code wins over the plan when name
       case.call_and_validate(base_url=target, headers={"X-API-Key": api_key})
   ```
 - **Error contract**: one test per documented status (401/413/415/422/502 …), asserting `application/problem+json`, the `status` field and no stack trace in the body.
+- **Access**: with two test users, one user's object and job IDs return 404 (or the spec's status) to the other.
+- **Consumer contracts**: when another team's app depends on the API, agree which fields it reads and test those stay present and required. Consumer-driven tools such as Pact are worth it only when the consumer runs them too.
 - **Acceptance (live)**: the requirements' release criteria against ground truth; mark `live`, read datasets and keys from env (`E2E_COURSE_SET`, eval key with a spend limit).
 
 ## 5. Non-functional suite (nft)
@@ -73,6 +89,7 @@ Use the system's real interfaces as built (the code wins over the plan when name
 - `tests/locustfile.py`: one tagged task per scenario; `catch_response=True` so only real failures count.
 - `tests/test_load.py` runs `locust --headless --tags <scenario> --csv build/nft/<scenario>` and compares the `_stats.csv` row with the thresholds; HTML report kept for CI artefacts. Sizing from env (`NFT_USERS`, `NFT_SPAWN_RATE`, `NFT_DURATION`), so CI can run a short smoke and a full profile with the same code.
 - Scenarios that spend money (an LLM call per request) are `live` and run in pre-prod only.
+- **Peak and rate limits**: run the plan's peak user count against a stub that returns 429 for part of the traffic. Check that submits stay fast while the queue grows, that no work is lost or duplicated, and that the backlog drains. For job APIs measure submit latency and time to completion as separate metrics.
 - **Resilience** (availability NFRs): run the load profile while deleting a pod (`kubectl delete pod` by the CI job with read-write access to pre-prod only, or a chaos tool); the error-rate threshold must still hold.
 - Keep a threshold-traceability test (`every threshold names an NFR`) so the file can't drift.
 
@@ -98,6 +115,7 @@ Use the system's real interfaces as built (the code wins over the plan when name
 
 ## 8. Test data
 
+- Model output varies: assert schema, required fields and allowed values, never exact wording. Quality is judged by evaluation against ground truth, not by itest or e2e assertions.
 - Synthetic only: generated PDFs/images, fake keys on a line marked `# pragma: allowlist secret`, made-up suppliers and IBANs. Never production documents or personal data.
 - Ground truth as JSON next to the dataset (`expected.json`: file → expected outcome, extraction, reason codes).
 - Large or licensed datasets live outside the repo; tests read their location from env.

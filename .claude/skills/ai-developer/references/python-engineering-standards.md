@@ -68,7 +68,7 @@ Rules: a library has its own unit tests (coverage ≥ 80%) and a small public AP
 - Money and quantities: `decimal.Decimal`, never float; serialise as strings.
 - Time: timezone-aware UTC `datetime`; dates as `date`.
 - Errors: domain exceptions defined in the domain; translate them once at the edge (HTTP problem, CLI exit code). Never swallow exceptions silently; log with context IDs, not payloads.
-- I/O: async where the service is I/O-bound (`httpx`, async SDK clients); every network call has a timeout and bounded retries.
+- I/O: async where the service is I/O-bound (`httpx`, async SDK clients); every network call has a timeout and bounded retries. Use one retry layer per call: the Anthropic SDK already retries, so configure it instead of wrapping it (`reliable-ai-services.md` §4).
 - Logging through `common_logging`; no `print` outside CLI output.
 - Configuration: only through `Settings`; read environment once at start; fail fast with a message naming the key.
 - Keep functions small and pure where possible; no global mutable state; no import-time side effects.
@@ -94,6 +94,7 @@ Implement the security architecture's controls whose phase is current, and these
 - No `eval`, `exec`, `pickle`, `shell=True`, `yaml.load` without `SafeLoader`, or `tempfile.mktemp`.
 - Neutralise CSV formula injection when writing spreadsheets.
 - Constant-time comparison for secrets (`hmac.compare_digest`).
+- Check access to the object, not only the login: load it scoped to the caller, and return 404 when it isn't theirs unless the spec says otherwise.
 
 ## 7. Unit tests
 

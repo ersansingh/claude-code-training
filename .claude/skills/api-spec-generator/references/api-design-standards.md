@@ -106,6 +106,7 @@ State size and count limits in the description and map them to 413 / 415 respons
 | Missing or invalid credentials | 401 (+ `WWW-Authenticate` when the scheme defines one) |
 | Authenticated but not allowed | 403 |
 | Resource not found | 404 |
+| Resource exists but belongs to another caller | 404, so the response doesn't reveal that the ID exists (403 only if the requirements say so) |
 | Conflict with current state, duplicate | 409 |
 | Body too large | 413 |
 | Unsupported media type | 415 |
@@ -158,9 +159,22 @@ Define each error once under `components.responses` (`Unauthorized`, `PayloadToo
 Add these only when the requirements or HLSA call for them, or mark them optional with the reason:
 
 - **Rate limiting:** 429 with `Retry-After` (RFC 9110); optionally `RateLimit` and `RateLimit-Policy` (IETF draft).
-- **Idempotency:** `Idempotency-Key` request header (IETF draft) on POSTs that create resources or cost money, with the replay behaviour described.
+- **Idempotency:** `Idempotency-Key` request header (IETF draft) on POSTs that create resources or cost money, with the replay behaviour described. State: the key's scope (per caller and operation) and lifetime; same key and body replays the stored response; same key with a different body is 422; a request still in progress is 409.
 - **Pagination:** cursor-based `limit` + `cursor` query parameters and a `next_cursor` (or `Link: rel="next"`) in the response for any list endpoint.
 - **Correlation:** an optional `X-Request-ID` request header echoed in responses and used as the problem `instance`.
+
+**Choosing the interaction pattern** for an operation that calls a model or other slow work. Specify the one the requirements or HLSA chose; if they are silent, raise it as an open question with this table's suggestion:
+
+| Work | Contract |
+|------|----------|
+| Seconds (under about 10 s) | Synchronous 200 |
+| Long text read live | 200 `text/event-stream`; document the event types, including the error event, because a failure can come after the 200 |
+| Minutes | 202 with `job_id` and `status_url` (also in `Location`), plus a job-status operation |
+| Bulk, not urgent | A batch resource: 202, then status and per-item results |
+
+**Job status:** `status` enum (`queued`, `running`, `succeeded`, `failed`), timestamps, `result` when succeeded and a `Problem` when failed. A failed job is still a 200 from the status operation. Only the caller who submitted a job can read it. If the async endpoint is specified but the status operation is not, follow section 2: list it as an open question.
+
+**AI results:** when the requirements call for traceable results, expose `model_id` and `prompt_version` as response fields.
 
 ## 12. Examples
 
@@ -185,4 +199,5 @@ Specification extensions (`x-` keys) are allowed by OpenAPI and ignored by tools
 - [ ] Status codes match the requirements; all errors are `application/problem+json` via shared `components.responses`.
 - [ ] Schemas follow the requirements' data entities (names, required fields, formats, enums); money as decimal strings; consistent property casing.
 - [ ] Every request body and response with content has an example; no real secrets or personal data.
+- [ ] Operations that write, trigger actions or cost money define `Idempotency-Key` and its replay behaviour, or an open question says why not; long-running work is not specified as a synchronous call.
 - [ ] `check_openapi.py` passes (and the full validator, when installed).

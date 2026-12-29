@@ -78,6 +78,18 @@ For each feature area include at least one happy path, one validation or error p
 | Maintainability | Automated tests on critical paths; configuration without redeploy for business parameters |
 | Observability | Centralized logs, error alerting within 5 minutes, business KPI dashboard |
 
+For features that call an AI model or other slow, rate-limited service, the description rarely mentions these, so cover each one with a requirement, an assumption or an open question. Describe the behaviour, not the mechanism:
+
+| Ask | Example |
+|-----|---------|
+| How long may the user wait, and what do they see meanwhile? | When a user submits a packet of up to 200 pages, the system shall confirm receipt within 2 s and show its progress until the result is ready. |
+| What if they submit twice, or the network drops? | If the same submission is received more than once, then the system shall create only one case. |
+| What happens when the AI service is slow, rate-limited or down? | If analysis is unavailable, then the system shall keep the request and complete it when service resumes, without the user resubmitting. |
+| What is the peak, not the average? | 300 concurrent users between 09:00 and 10:00. |
+| Who may see each result? | A user shall not be able to view, or learn the existence of, another user's claim. |
+| Can a past result be explained? | The system shall record which model and prompt version produced each result. |
+| What may be logged or sent to the provider? | Logs shall contain no document content or personal data. |
+
 Leave out a category only if it clearly doesn't apply; otherwise state the target and mark assumed values with an assumption ID.
 
 ## 6. Handling gaps: assumptions and open questions
@@ -93,6 +105,7 @@ Leave out a category only if it clearly doesn't apply; otherwise state the targe
 - [ ] Every FR has a unique ID, "shall" wording, a priority and a source (US, BR or A).
 - [ ] Every Must and Should FR has Given/When/Then acceptance criteria, and each feature area has at least one error case.
 - [ ] Every NFR has a measurable target.
+- [ ] AI-backed features state waiting time, duplicate submission, unavailability, peak load, access and result traceability, or raise them as open questions.
 - [ ] Every assumption is referenced by at least one requirement; every assumed value points to an assumption.
 - [ ] Out of Scope and Open Questions are not empty unless they genuinely have nothing to say.
 - [ ] No vague words without numbers; no implementation detail unless it was mandated.

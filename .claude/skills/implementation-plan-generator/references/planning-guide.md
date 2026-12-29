@@ -72,6 +72,19 @@ Give calendar dates only if the user supplies a start date and team size; otherw
 | DQ / SQ | A gating decision: list which tasks wait for it; optionally a spike task |
 | Deployment / environment | IaC, pipeline, environment configuration, runbooks |
 
+For a component or operation that calls a model, check that the plan covers these where the inputs require them. If the inputs are silent, raise a gating decision instead of adding scope:
+
+| Concern | Typical task and `done_when` |
+|---------|------------------------------|
+| Timeouts and retries | Client configured from settings, one retry layer; a stubbed outage gives the exact expected call count |
+| Idempotent writes | Unique key and stored result; two parallel submits create one record |
+| Background jobs | Submit, status, worker, DLQ and recovery of jobs that were never queued; a redelivered message has one side effect |
+| Access per object | Caller-scoped queries; another user's ID returns the specified status |
+| Model and prompt versioning | Settings, prompt files, versions recorded with results; the evaluation runs before a change |
+| Tracing and metrics | Spans, `request_id`, tokens and retries; one trace shows where a slow request spent its time |
+
+Put timeouts, retries, model pinning and `request_id` in the walking skeleton (M1): they are cheap there and expensive to retrofit. Idempotency belongs in the same task as the write it protects.
+
 ## 6. Component implementation guide
 
 For each component (or tight group of components) give a short engineering brief:
@@ -90,7 +103,7 @@ Keep code to signatures, config keys and short illustrative snippets; full imple
 |-------|------|---------------|
 | Unit | Pure logic: rules, parsing, cost arithmetic, routing, redaction | Every commit, offline |
 | Integration | Component boundaries with fakes for external APIs (recorded responses) | Every commit |
-| Contract | API responses validated against the OpenAPI spec; spec examples used as fixtures | Every commit once the API exists |
+| Contract | API responses validated against the OpenAPI spec; spec examples used as fixtures; fields other apps depend on | Every commit once the API exists |
 | End-to-end / acceptance | The requirements' acceptance criteria on the real test set | Before each milestone exit |
 | Evaluation (LLM systems) | Accuracy and routing against ground truth; seeded errors; prompt-injection cases | On prompt, model or schema change; before release |
 | Security | Secret scanning, dependency scanning, control verifications from the security architecture | CI and before release |
@@ -115,5 +128,6 @@ A task is done when: code is reviewed and merged; tests for its `done_when` pass
 - [ ] Every requirement acceptance criterion maps to a test in the acceptance mapping.
 - [ ] Every component has an implementation brief with interface, logic, controls and tests.
 - [ ] Every API operation has model, handler, error-mapping and contract-test work.
+- [ ] Every operation that calls a model or writes data has its timeout, retry, idempotency, access and tracing work in a task, or a gating decision.
 - [ ] Gating decisions name the tasks they block and a default.
 - [ ] The generated work breakdown is embedded unchanged.

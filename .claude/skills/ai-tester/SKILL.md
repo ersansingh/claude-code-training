@@ -37,6 +37,7 @@ From a use case's implementation plan and the code that exists, produce the four
 - **Traceability:** every test has `covers(...)`; every required ID is covered or waived; `check_tests.py` reports 6/6.
 - **Test-first gating:** tests for unbuilt plan tasks exist now and switch on through `needs_task` when the code lands, so QE is never a milestone behind.
 - **Real protocols in itest:** assert on what goes over the wire (request body, headers, retry count), not only on outcomes; drive failures (5xx, refusals, timeouts, delays) from the stub.
+- **Reliability behaviour:** for services that call a model or run jobs, the retry, idempotency, job and access cases in guide §3, wherever the plan or spec requires that behaviour.
 - **Contract:** every operationId has a contract test; error statuses are problem+json with no stack traces.
 - **NFR numbers:** latency, error rate and availability thresholds in `thresholds.yaml`, each naming its NFR.
 - **Safety:** money-spending and real-environment tests are `live` and read keys and targets from the environment; contract fuzzing never triggers paid work; no secrets or production data in the repo.

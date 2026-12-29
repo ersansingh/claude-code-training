@@ -147,7 +147,7 @@ Use this whenever the system sends data to or acts on output from an LLM. Addres
 | LLM07 | System Prompt Leakage | No secrets or authorisation logic in the system prompt; assume it can be extracted |
 | LLM08 | Vector and Embedding Weaknesses | Only with RAG: per-tenant indexes, access control on retrieval, source validation |
 | LLM09 | Misinformation | Ground truth evaluation, confidence routing, human review for consequential outputs |
-| LLM10 | Unbounded Consumption | Input size limits, `max_tokens`, retry caps, rate limits, spend limits and cost alerts |
+| LLM10 | Unbounded Consumption | Input size limits, `max_tokens`, one capped retry layer (SDK and queue retries multiply), rate limits, spend limits and cost alerts |
 
 ## 8. Control library (starting points)
 
@@ -158,6 +158,10 @@ Pick, adapt and name controls for the system; don't paste the whole list. Each c
 | Workforce identity | SSO via org IdP (OIDC/SAML), MFA, role-based access, joiner-mover-leaver | PR.AA | V6, V8, V10 |
 | Service-to-service | Workload identity (IAM roles), mTLS or signed tokens, no shared static keys | PR.AA | V9, V12 |
 | API clients | Per-client API keys or OAuth client credentials, hashed at rest, rotation, constant-time compare | PR.AA | V4, V6 |
+| Object-level access | Every query scoped to the caller; 404 for other users' objects, jobs and results; tested with two identities | PR.AA | V8 |
+| API surface | CORS limited to known origins; size and rate limits before any paid model call; errors without stack traces or secrets | PR.PS, PR.IR | V3, V4, V16 |
+| Replay and duplicates | Idempotency key per caller with stored result on writes and on calls to downstream systems | PR.DS | V2 |
+| Background jobs | Messages carry IDs, not sensitive data; status restricted to the submitter; DLQ access and retention controlled | PR.AA, PR.DS | V8, V14 |
 | Input handling | Allow-list validation, file type by content, size limits, malware scanning for uploads | PR.DS, PR.PS | V2, V5 |
 | Secrets | Secrets manager, no secrets in code/config/logs, rotation, secret scanning in CI | PR.AA, PR.DS | V13, V11 |
 | Encryption | TLS 1.2+ in transit, encryption at rest with managed keys, key rotation | PR.DS | V11, V12 |
@@ -165,7 +169,7 @@ Pick, adapt and name controls for the system; don't paste the whole list. Each c
 | Platform hardening | Minimal base images, patching, IaC with policy checks, no public endpoints by default | PR.PS | V13 |
 | Network | Private subnets, security groups, egress allow-list, WAF at edge | PR.IR, PR.PS | V12, V13 |
 | Resilience | Multi-AZ, backups, restore tests, rate limiting | PR.IR, RC.RP | V13 |
-| Logging | Structured security events, no sensitive data in logs, central retention, tamper resistance | DE.CM, PR.PS | V16 |
+| Logging | Structured security events, no sensitive data in logs (including prompts, model output and SDK debug logging), central retention, tamper resistance | DE.CM, PR.PS | V16 |
 | Detection | Alerts on auth failures, anomalies, spend; dependency and image scanning | DE.CM, DE.AE, ID.RA | V15, V16 |
 | Response | Runbooks, key revocation procedure, contact tree, post-incident review | RS.MA, RS.MI, RS.CO | n/a: cite V16 for evidence |
 | Supply chain | Pinned dependencies, SBOM, vendor assessment and contracts | GV.SC, ID.RA | V15 |
@@ -174,7 +178,7 @@ Pick, adapt and name controls for the system; don't paste the whole list. Each c
 
 | Domain signal | Add to the document |
 |---------------|---------------------|
-| Health data (HIPAA) | BAA with every vendor touching PHI including the LLM provider; access audit log; 6-year audit retention; minimum necessary |
+| Health data (HIPAA) | BAA with every vendor touching PHI including the LLM provider; only provider features covered by it (Anthropic's Message Batches API is not HIPAA-eligible; check current terms); access audit log; 6-year audit retention; minimum necessary |
 | Card payments (PCI DSS) | Card data only in provider-hosted fields; SAQ scope statement; webhook signature verification |
 | EU personal data (GDPR) | Lawful basis, DPA with processors, data residency, subject rights flows, retention |
 | Financial records (SOX-style controls) | Immutable audit trail, segregation of duties, change control on rules and prompts |

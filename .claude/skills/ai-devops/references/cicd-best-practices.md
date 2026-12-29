@@ -104,6 +104,18 @@ Secrets and variables the workflows expect:
 | environment `<env>-qe` | `vars.BASE_URL`, `secrets.QE_API_KEY` | deployed, qe-nightly |
 | environment `eval` | `secrets.ANTHROPIC_EVAL_API_KEY`, `vars.AB_DATASET_URI` | qe-ab |
 
+### Operating AI services
+
+Apply these when the plan includes a service that calls a model or runs background jobs. Alarm thresholds come from the NFRs.
+
+- **Signals to dashboard and alarm on:** p50/p95/p99 latency, error rate, 429 and 529 rates, retries per call, tokens and spend, queue depth, **age of the oldest message**, and DLQ depth (alarm above 0). `app-alarms` covers only API errors and spend today; extend it for the rest, and ask ai-developer for any missing log field.
+- **Workers are a separate Deployment** from the API, scaled on queue depth or message age, not CPU, because they mostly wait on the network. Cap replicas × concurrency below the Claude rate limit, or scaling out only produces more 429s. The chart has no worker template yet.
+- **Align the time limits:** app worst case (timeout × attempts + waits) < load balancer idle timeout for synchronous and streaming routes; job limit < queue visibility timeout. A worker that cannot finish within the termination grace period must return its message to the queue safely.
+- **Probes never call Claude,** so a provider outage does not restart healthy pods.
+- **Model ID and prompt version are configuration per environment,** promoted by PR like an image tag, after the evaluation passes. Current dateless Claude IDs are pinned; the short names of 4.5 models are moving aliases, so use their dated IDs.
+- **Never set `ANTHROPIC_LOG=debug`** in a shared environment: it logs request bodies.
+- **Runbook order for "it got slow" or "it got worse":** slow means compare trace waterfalls, then retries, tokens and queue depth. Worse with no deploy means check logged model ID and prompt version first. A leaked key means revoke and rotate first, then clean the logs.
+
 ## 9. Mapping the plan to delivery files
 
 Read `work-items.json`: every task whose `components` include `infra` or `ci` must appear in an `# Implements:` line of a delivery file **(checked)**, or be waived in `deploy/waivers/<use-case>.yaml` with a reason and an owner (for example a governance sign-off or a drill done by people). Typical mapping:
@@ -123,5 +135,6 @@ Read `work-items.json`: every task whose `components` include `infra` or `ci` mu
 - [ ] `check_devops.py --use-case <app> --run-tools` reports all checks passing; `deploy/TRACEABILITY-<app>.md` regenerated.
 - [ ] `pin_actions.py .github --check` passes; new actions were pinned with the script, not by hand.
 - [ ] `helm template` renders for every environment; `terraform validate` passes for every root; `actionlint` is clean.
+- [ ] For AI services: latency, retry, spend, queue-age and DLQ alarms exist where the plan needs them; workers scale on the queue; time limits line up.
 - [ ] No placeholder left where a real value is required at deploy time without a `TODO(platform)` marker; the reply lists every placeholder (account IDs, certificate ARNs, DNS names, SSO issuer, GitHub App, runner labels).
 - [ ] Nothing in the change gives CI cluster credentials, widens an IAM role beyond its prefixes, or makes an endpoint public.

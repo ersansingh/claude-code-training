@@ -109,7 +109,18 @@ When the requirements include an LLM, agent, tools or MCP, the architecture must
 - **Tool layer.** Few, well-described tools; read tools separate from write tools; typed input schemas with enums; trimmed outputs.
 - **MCP.** One MCP server per enterprise system family, reused by any host; Streamable HTTP + OAuth 2.1 for remote servers; resources for app-controlled read-only data, tools for model-chosen actions, prompts for user-invoked templates.
 - **Secure call path.** Model proposes → policy check (allowlist, scope, limits) → human approval for writes or money → executor with per-user token from vault → target system → sanitise output, mark untrusted → audit log at each step.
-- **Reliability.** Timeouts, retries with backoff, `is_error` results with guidance, call caps per task, idempotency keys on writes.
+- **Execution pattern per flow.** Match it to how long the work takes and how soon the user needs it, and record the choice as an ADR:
+
+  | Pattern | Fits | Latency | Cost | Complexity |
+  |---------|------|---------|------|------------|
+  | Synchronous | Short answers, under about 10 s | Full wait | Standard | Lowest |
+  | Streaming (SSE) | Long text read live | Fast first token | Standard | Low |
+  | Queue + workers | Minutes of work; must survive restarts | Minutes; status page or webhook | Standard + queue | Medium |
+  | Message Batches API | Thousands of items, not urgent | Up to 24 h | 50% lower | Medium |
+
+  The Batches API is not eligible for HIPAA or zero data retention, so don't choose it for PHI; check the provider's current data-handling terms for any regulated flow.
+- **Reliability.** Client apps never call the model directly; a service absorbs its failures. Give each outbound call a timeout and one bounded retry layer (the Anthropic SDK already has one), and show that worst-case time, attempts included, fits the flow's latency NFR. Say what the user sees when retries run out. Idempotency keys with stored results on every write, including writes to downstream systems. Jobs get a DLQ, a time limit and worker concurrency sized to the model's rate limit. `is_error` results with guidance and call caps for tools.
+- **Change control and tracing.** Pinned model ID and versioned prompts per environment, both recorded with each result. Trace spans per step (auth, data, each model attempt, queue wait, downstream write), and metrics for p50/p95/p99, errors, retries, tokens and queue depth. No prompts or personal data in logs.
 - **Prompt injection.** Tool output is untrusted data; write actions still require policy + approval regardless of what the model read.
 - **Cost and evaluation.** Token logging per request, prompt caching, batch API for offline volume, an evaluation harness and golden set in CI.
 - **Skills.** Packaged procedures (SKILL.md) loaded on demand, versioned and reviewed like code.
@@ -144,6 +155,7 @@ Requirement IDs are reused verbatim from the input. New IDs introduced by the HL
 - [ ] Every INT from the requirements appears in Section 8 and on the context diagram.
 - [ ] Every mandated technology is used and recorded as an "Accepted (mandated)" ADR; every proposed choice has a rationale and an alternative.
 - [ ] Every NFR target has a tactic, a component and a verification method in Section 12.
+- [ ] Every flow that calls a model has a stated execution pattern, a worst-case time against its NFR, idempotent writes and a behaviour when the model is unavailable.
 - [ ] At least one runtime flow shows a failure path.
 - [ ] Domain compliance obligations are mapped in 11.5.
 - [ ] Open requirement questions (Q-n) that affect the design are reflected in DQ-n or in 3.4.

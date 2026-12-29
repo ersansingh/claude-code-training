@@ -24,6 +24,15 @@ Produce a review report for one use case covering security threats, code quality
 5. **Quality scan.** Run Sonar with test coverage, then collect issues, security hotspots and the quality gate result.
 6. **Triage.** Open the code behind every high or critical finding and every hotspot. Mark each as confirmed, false positive (with the reason) or needs a person. Keep the scanner's rule ID and severity so the result can be traced.
 7. **Manual security review.** Scanners miss design flaws. Check the security architecture's controls and threats against the code: untrusted file and prompt input, prompt injection, output paths, secrets and personal data in logs, authentication, IAM and egress rules.
+   For code that calls a model, writes data or runs jobs, also check reliability against `.claude/skills/ai-developer/references/reliable-ai-services.md`:
+   - every outbound call has a timeout, and nothing wraps the SDK's own retries in a second layer;
+   - permanent errors (400, 401, 403, 404, 413) are not retried;
+   - writes are idempotent under a unique constraint, not check-then-insert, and workers are safe to run twice;
+   - objects and jobs are loaded for the caller, and rejected requests never reach the model;
+   - model ID and prompt version are pinned and recorded with results;
+   - unit tests never call the real API or assert exact model wording.
+
+   Rate by impact: a duplicate payment or cross-user read is high; a missing metric is low. A safeguard that no requirement, plan or control asks for is a recommendation, not a conformance defect.
 8. **Requirements conformance.** Start with `python .claude/skills/ai-reviewer/scripts/req_matrix.py --repo . --use-case <use-case>`, then judge every due requirement by reading the code and its tests. Give each one a verdict:
 
    | Verdict | Meaning |
